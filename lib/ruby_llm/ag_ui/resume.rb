@@ -19,12 +19,15 @@ module RubyLLM
       # One entry's effect: the interrupt it answers and the decision to record.
       Decision = Struct.new(:interrupt, :decision, keyword_init: true)
 
+      attr_reader :previous_call_ids
+
       def initialize(input:, store:, scope:, chat:)
         @input = input
         @store = store
         @scope = scope
         @chat = chat
         @plan = []
+        @previous_call_ids = []
       end
 
       # Whether the input answers anything at all.
@@ -40,6 +43,7 @@ module RubyLLM
         return self if existing
 
         source = interrupted_run
+        @previous_call_ids = source.pending_interrupts.map(&:tool_call_id)
         @plan = @input.resume.map { |entry| plan_entry(source, entry, now) }
         self
       end
@@ -91,7 +95,8 @@ module RubyLLM
         redemption = persist_decision(planned, now: now)
         raise ResumeRejectedError, "interrupt #{planned.interrupt.id} was already answered" if redemption.replayed?
 
-        redemption.approved? ? @chat.approve(redemption.tool_call_id) : @chat.deny(redemption.tool_call_id)
+        id = redemption.tool_call_id
+        redemption.approved? ? @chat.approve(id) : ChatApprovals.deny(@chat, id)
       end
 
       def persist_decision(planned, now:)
@@ -109,7 +114,7 @@ module RubyLLM
       end
 
       def pending_approval(tool_call_id)
-        @chat.pending_approvals.find { |tool_call| tool_call.id == tool_call_id }
+        ChatApprovals.pending(@chat, previous_ids: [tool_call_id]).find { |tool_call| tool_call.id == tool_call_id }
       end
     end
   end

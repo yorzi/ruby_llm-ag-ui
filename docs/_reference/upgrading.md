@@ -15,6 +15,12 @@ After reading this guide, you will know:
 * How to move between versioned releases.
 * Where to find changes that need code updates.
 
+## Move from 1.0.0 to 1.0.1
+
+Upgrade the adapter before updating RubyLLM to 2.2.3. You can keep RubyLLM 2.1.0 or 2.1.1. The adapter uses the existing run table and initializer.
+
+Treat `toolCallId` as opaque. RubyLLM 2.2.3 assigns its own invocation ID. The tool events, approval interrupt, and resumed result use the same ID, which can differ from the provider's. When restoring a chat with a pending approval, keep the original RubyLLM call ID and arguments. Answer the stored interrupt using its `interruptId`. The adapter upgrade test reloads a 1.0.0 completed run and both approval decisions from SQLite. On Rails, load the authorized chat with its registered tools before passing it to the adapter. RubyLLM 2.2 leaves pre-upgrade approvals out of the record’s `pending_questions`. For an existing interrupt, the adapter checks the undecided database row, the host chat’s pending call, and the original arguments before applying the decision. Follow RubyLLM’s database upgrade instructions for its own models.
+
 ## Move from 0.4 to 1.0
 
 Update your Gemfile and dependency:

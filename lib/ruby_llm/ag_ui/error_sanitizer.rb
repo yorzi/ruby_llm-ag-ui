@@ -52,6 +52,9 @@ module RubyLLM
 
       # Returns a [message, code] pair safe to put on the wire.
       def sanitize(error)
+        if defined?(RubyLLM::ConnectionError) && error.is_a?(RubyLLM::ConnectionError) && error.cause.is_a?(Faraday::Error)
+          error = error.cause
+        end
         match = classify(error)
         match || FALLBACK
       end

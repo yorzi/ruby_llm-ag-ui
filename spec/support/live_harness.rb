@@ -23,6 +23,18 @@ module LiveHarness
 
   module_function
 
+  def offline_configuration
+    RubyLLM::Configuration.new.tap do |config|
+      config.openrouter_api_key = 'offline-fixture'
+      config.max_retries = 0
+    end
+  end
+
+  def tool_delta(tool, id, arguments)
+    { tool_calls: [{ index: 0, id: id, type: 'function',
+                     function: { name: tool.name, arguments: JSON.generate(arguments) } }] }
+  end
+
   def configuration
     RubyLLM::Configuration.new.tap do |config|
       config.openrouter_api_key = ENV.fetch('OPENROUTER_API_KEY')

@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.1] - Unreleased
+
+### Fixed
+
+- Stream tool arguments on RubyLLM 2.2.3 and associate the result with the same RubyLLM invocation ID across approval, denial, and reconnect.
+- Read pending approvals from RubyLLM 2.2 questions. Other pauses still return `unsupported_run_state`. RubyLLM 2.1 keeps its existing approval path.
+- Resume Rails approvals saved before RubyLLM 2.2 introduced its pending marker. Check the stored call and its arguments against the authorized chat after reload.
+- Preserve the public transport error code when RubyLLM wraps a Faraday timeout or connection failure.
+
 ## [1.0.0] - 2026-11-02
 
 The stable integration contract. The public API, configuration, and store

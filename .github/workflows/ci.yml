@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         ruby: ['3.3', '3.4', '4.0']
-        ruby_llm: ['2.1.0', '2.1.1']
+        ruby_llm: ['2.1.0', '2.1.1', '2.2.3']
     env:
       RUBY_LLM_VERSION: ${{ matrix.ruby_llm }}
     steps:
@@ -31,7 +31,7 @@ jobs:
       matrix:
         ruby: ['3.3', '3.4', '4.0']
         rails: ['~> 8.0.0', '~> 8.1.0']
-        ruby_llm: ['2.1.0', '2.1.1']
+        ruby_llm: ['2.1.0', '2.1.1', '2.2.3']
     env:
       RAILS_VERSION: ${{ matrix.rails }}
       RUBY_LLM_VERSION: ${{ matrix.ruby_llm }}
@@ -59,6 +59,8 @@ jobs:
         run: bundle exec rubocop --parallel
 
   build:
+    env:
+      RUBY_LLM_VERSION: 2.2.3
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,12 +72,13 @@ jobs:
         run: bundle exec ruby scripts/check_package_host.rb
       - name: Check dependency advisories
         run: bundle exec bundle-audit check --update
-      - name: Verify upgrade from the published 0.4.0 artifact
+      - name: Verify upgrade from the published 1.0.0 artifact
         run: |
           bundle exec rake build
           mkdir -p tmp/upgrade-baseline
-          (cd tmp/upgrade-baseline && gem fetch ruby_llm-ag_ui --version 0.4.0)
-          bundle exec ruby bin/verify-upgrade tmp/upgrade-baseline/ruby_llm-ag_ui-0.4.0.gem
+          gem install ruby_llm --version 2.1.1 --no-document --install-dir "$(bundle exec ruby -e 'print Gem.dir')"
+          (cd tmp/upgrade-baseline && gem fetch ruby_llm-ag_ui --version 1.0.0)
+          bundle exec ruby bin/verify-upgrade tmp/upgrade-baseline/ruby_llm-ag_ui-1.0.0.gem
 
   browser:
     runs-on: ubuntu-latest

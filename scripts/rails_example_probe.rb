@@ -30,5 +30,7 @@ Dir.mktmpdir('ag-ui-rails-models-') do |directory|
   abort 'chat identity did not persist' unless first.chats.find_by!(ag_ui_thread_id: 'shared').id == first_chat.id
   abort 'actor-scoped chat identity collided' if first_chat.id == second_chat.id
   abort 'RubyLLM message association missing' unless first_chat.messages.klass == Message
+  require_relative 'persisted_approval_probe'
+  PersistedApprovalProbe.verify(first_chat, second_chat)
   puts 'RAILS_EXAMPLE_MODELS_PASS: generated RubyLLM tables, ordered example migrations, actor-scoped persisted chats'
 end

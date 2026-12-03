@@ -8,6 +8,7 @@ AllCops:
   SuggestExtensions: false
   Exclude:
     - "vendor/**/*"
+    - "drafts/**/*"
     - "tmp/**/*"
     - "examples/**/tmp/**/*"
 

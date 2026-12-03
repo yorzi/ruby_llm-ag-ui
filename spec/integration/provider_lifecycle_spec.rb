@@ -30,6 +30,32 @@ RSpec.describe 'RubyLLM lifecycle with intercepted HTTP' do
     expect(WebMock).to have_requested(:post, 'https://api.openai.com/v1/responses').once
   end
 
+  it 'keeps a failed connection distinct from a timeout' do
+    stub_request(:post, 'https://api.openai.com/v1/responses').to_raise(Faraday::ConnectionFailed.new('private host'))
+    output = StringIO.new
+
+    expect(run(to: output)).to be_failed
+    expect(decode_sse(output).last).to include('type' => 'RUN_ERROR', 'code' => 'transport_error')
+    expect(output.string).not_to include('private host')
+  end
+
+  if RubyLLM::Chat.method_defined?(:pending_questions)
+    it 'reports an ordinary RubyLLM question as an unsupported pause' do
+      tool = Class.new(RubyLLM::Tool) do
+        def self.name = 'ChooseItem'
+        def execute = ask('Which item?', choices: %w[cup plate])
+      end.new
+      chat.with_tools(tool)
+      call = RubyLLM::ToolCall.new(id: 'choice', name: tool.name)
+      chat.add_message(role: :assistant, content: '', tool_calls: { call.id => call })
+      output = StringIO.new
+
+      expect(run(to: output)).to be_failed
+      expect(decode_sse(output).last).to include('type' => 'RUN_ERROR', 'code' => 'unsupported_run_state')
+      expect(chat.pending_questions.map(&:approval?)).to eq([false])
+    end
+  end
+
   it 'honors Chat#cancel at its next checkpoint before sending a provider request' do
     chat.cancel
     output = StringIO.new

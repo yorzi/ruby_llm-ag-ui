@@ -20,10 +20,10 @@ RubyLLM and AG-UI maintainers.
 
 ```ruby
 gem 'ruby_llm-ag_ui', '~> 1.0'
+gem 'ruby_llm', '2.1.1'
 ```
 
-Requires Ruby >= 3.3, RubyLLM >= 2.1 and < 3.0, and `ag-ui-protocol` 0.2.x.
-Run `bundle install` after adding the gem.
+Run `bundle install` after adding the gems. The published 1.0.0 release needs the RubyLLM 2.1.1 pin for tool streaming and approval. The 1.0.1 development version also supports RubyLLM 2.2.3. Both require Ruby >= 3.3 and `ag-ui-protocol` 0.2.x.
 
 ## Stream a run
 

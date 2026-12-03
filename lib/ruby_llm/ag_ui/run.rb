@@ -102,7 +102,7 @@ module RubyLLM
 
       def start_execution(record, to)
         @mapper = build_mapper(record)
-        @mapper.continue_tool_calls(@chat.pending_approvals.map(&:id)) if resume.needed?
+        @mapper.continue_tool_calls(resume.previous_call_ids) if resume.needed?
         @emitter = build_emitter(record, to, mapper: @mapper)
         @emitter.start(run_started_event(record), state: @state)
       end
@@ -149,25 +149,9 @@ module RubyLLM
       # finished.
       def finish
         return @emitter.succeed unless @chat.waiting?
-        raise UnsupportedRunStateError unless @chat.awaiting_approval?
 
-        @emitter.interrupt(build_interrupts)
-      end
-
-      # One interrupt per pending approval, carrying the tool call, the digest of
-      # the arguments RubyLLM asked to run, and a host-owned expiry. The host
-      # still re-authorizes before the tool executes: an approval answers an
-      # interrupt, it never grants a permission.
-      def build_interrupts
-        expires_at = @clock.call + @expires_in
-        @chat.pending_approvals.map do |tool_call|
-          Interrupt.create(
-            tool_call_id: tool_call.id,
-            arguments_digest: Canonical.digest(tool_call.arguments),
-            expires_at: expires_at,
-            message: "Approve the #{tool_call.name} tool call?"
-          )
-        end
+        calls = ChatApprovals.pending(@chat, previous_ids: resume.previous_call_ids)
+        @emitter.interrupt(ChatApprovals.interrupts(calls, expires_at: @clock.call + @expires_in))
       end
 
       def build_mapper(record)

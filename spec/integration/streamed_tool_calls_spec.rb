@@ -47,15 +47,30 @@ RSpec.describe 'streamed tool calls with intercepted HTTP' do
   # The call events a client sees, grouped by call in order of first sight,
   # with each call's assembled arguments parsed. Calls of one response may
   # overlap, so events are grouped by id rather than by position.
-  def calls(events)
+  def calls(chat)
+    events = run(chat)
+    ids = fixture_ids(chat)
+    expect(result_ids(events)).to match_array(ids.keys)
     events.select { |event| %w[TOOL_CALL_START TOOL_CALL_ARGS TOOL_CALL_END].include?(event['type']) }
           .group_by { |event| event['toolCallId'] }.values
-          .map { |call| summarize(call) }
+          .map { |call| summarize(call, ids) }
   end
 
-  def summarize(call)
+  def result_ids(events)
+    events.filter_map { |event| event.fetch('toolCallId') if event['type'] == 'TOOL_CALL_RESULT' }
+  end
+
+  def fixture_ids(chat)
+    # RubyLLM 2.2 mints invocation IDs. Match the wire IDs to the actual chat
+    # before comparing the provider fixture names across RubyLLM versions.
+    invocations = chat.messages.flat_map { |message| message.tool_calls.to_h.values }
+    invocations.to_h { |call| [call.id, call.respond_to?(:provider_call_id) ? call.provider_call_id : call.id] }
+  end
+
+  def summarize(call, ids)
     arguments = call.filter_map { |event| event['delta'] }.join
-    [call.map { |event| event['toolCallId'] }.uniq, call.map { |event| event['type'] }.uniq, JSON.parse(arguments)]
+    fixture_id = ids.fetch(call.first.fetch('toolCallId'))
+    [[fixture_id], call.map { |event| event['type'] }.uniq, JSON.parse(arguments)]
   end
 
   describe 'Chat Completions' do
@@ -78,7 +93,7 @@ RSpec.describe 'streamed tool calls with intercepted HTTP' do
         .then.to_return(headers: headers, body: tool_round('call_b', 'two'))
         .then.to_return(headers: headers, body: sse([{ content: 'done' }], 'stop'))
 
-      expect(calls(run(chat_for(:openrouter)))).to eq(
+      expect(calls(chat_for(:openrouter))).to eq(
         [
           [['call_a'], %w[TOOL_CALL_START TOOL_CALL_ARGS TOOL_CALL_END], { 'query' => 'one' }],
           [['call_b'], %w[TOOL_CALL_START TOOL_CALL_ARGS TOOL_CALL_END], { 'query' => 'two' }]
@@ -99,7 +114,7 @@ RSpec.describe 'streamed tool calls with intercepted HTTP' do
         .to_return(headers: headers, body: round)
         .then.to_return(headers: headers, body: sse([{ content: 'done' }], 'stop'))
 
-      expect(calls(run(chat_for(:openrouter)))).to eq(
+      expect(calls(chat_for(:openrouter))).to eq(
         [
           [['call_a'], %w[TOOL_CALL_START TOOL_CALL_ARGS TOOL_CALL_END], { 'query' => 'one' }],
           [['call_b'], %w[TOOL_CALL_START TOOL_CALL_ARGS TOOL_CALL_END], { 'query' => 'two' }]
@@ -137,7 +152,7 @@ RSpec.describe 'streamed tool calls with intercepted HTTP' do
                         body: event('response.output_text.delta', output_index: 0, content_index: 0,
                                                                   delta: 'done') + completed([text]))
 
-      expect(calls(run(chat_for(:openai)))).to eq(
+      expect(calls(chat_for(:openai))).to eq(
         [
           [['call_a'], %w[TOOL_CALL_START TOOL_CALL_ARGS TOOL_CALL_END], { 'query' => 'one' }],
           [['call_b'], %w[TOOL_CALL_START TOOL_CALL_ARGS TOOL_CALL_END], { 'query' => 'two' }]
@@ -180,7 +195,7 @@ RSpec.describe 'streamed tool calls with intercepted HTTP' do
         .to_return(headers: headers, body: response(tool_block('toolu_a', 'one'), 'tool_use'))
         .then.to_return(headers: headers, body: response(text_block('done'), 'end_turn'))
 
-      expect(calls(run(chat_for(:anthropic)))).to eq(
+      expect(calls(chat_for(:anthropic))).to eq(
         [[['toolu_a'], %w[TOOL_CALL_START TOOL_CALL_ARGS TOOL_CALL_END], { 'query' => 'one' }]]
       )
       expect(tool.queries).to eq(%w[one])
@@ -202,7 +217,7 @@ RSpec.describe 'streamed tool calls with intercepted HTTP' do
                    body: response([{ functionCall: { name: tool.name, args: { query: 'one' } } }], 'STOP'))
         .then.to_return(headers: headers, body: response([{ text: 'done' }], 'STOP'))
 
-      found = calls(run(chat_for(:gemini)))
+      found = calls(chat_for(:gemini))
       expect(found.size).to eq(1)
       call_ids, types, arguments = found.first
       expect(call_ids.size).to eq(1)

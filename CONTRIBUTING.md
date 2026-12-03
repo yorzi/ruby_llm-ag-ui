@@ -41,9 +41,7 @@ The package probe installs the artifact outside the checkout using available
 development dependencies; `bin/verify-package` separately tests clean dependency
 resolution. Shut down all task-owned processes when the check finishes.
 
-Before a release, build the gem and run `bundle exec ruby bin/verify-upgrade`
-with the downloaded previous release's gem path. It checks installed artifacts in
-separate processes against one temporary SQLite database, without a provider.
+Before a release, build the gem and run `bundle exec ruby bin/verify-upgrade` with the downloaded previous release's gem path. For the 1.0.1 check, install RubyLLM 2.1.1 alongside the candidate bundle's 2.2.3 so each subprocess can activate its own version. The offline probe uses a shared temporary SQLite database.
 
 Every behavior change needs a test, and lifecycle, identity and security changes
 need their negative case too. The acceptance IDs (FR-01..FR-08) are referenced

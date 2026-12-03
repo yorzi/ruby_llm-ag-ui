@@ -191,7 +191,7 @@ module RubyLLM
       def tool_call_events(tool_calls, streamed:)
         return [] if tool_calls.nil? || tool_calls.empty?
 
-        tool_calls.flat_map do |key, tool_call|
+        tool_calls.to_h.flat_map do |key, tool_call|
           next [] if @continued_tool_call_ids&.include?(tool_call.id)
 
           record = track(key, tool_call, streamed: streamed)

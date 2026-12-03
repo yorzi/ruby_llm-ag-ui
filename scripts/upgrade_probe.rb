@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 # Offline harness for bin/verify-upgrade. Each phase runs outside the checkout.
+gem 'ruby_llm', ENV.fetch('UPGRADE_RUBY_LLM')
 gem 'ruby_llm-ag_ui', ENV.fetch('UPGRADE_VERSION')
 require 'rails'
 require 'active_record'
@@ -9,19 +10,25 @@ require 'rails/generators'
 require 'rails/generators/active_record'
 require 'ruby_llm/ag_ui'
 require 'stringio'
+require 'webmock'
 require_relative '../spec/support/fake_chat'
+require_relative '../spec/support/live_harness'
+
+WebMock.enable!
+WebMock.disable_net_connect!
 
 loaded = $LOADED_FEATURES.find { |path| path.end_with?('/ruby_llm/ag_ui.rb') }
 abort 'loaded checkout instead of installed artifact' unless
   File.realpath(loaded) == File.join(File.realpath(ENV.fetch('EXPECTED_GEM_ROOT')), 'lib/ruby_llm/ag_ui.rb')
 
+puts "UPGRADE_VERSIONS: ag_ui=#{RubyLLM::AgUI::VERSION} ruby_llm=#{Gem.loaded_specs.fetch('ruby_llm').version}"
 ActiveRecord::Base.logger = nil
 ActiveRecord::Base.establish_connection(adapter: 'sqlite3',
                                         database: File.join(ENV.fetch('UPGRADE_HOME'), 'runs.sqlite3'))
 
 # One logical clock makes persisted interrupt expiry deterministic across phases.
 module UpgradeProbe
-  CALL = { id: 'original-call', name: 'fixture_lookup', arguments: { 'value' => 'fixture' } }.freeze
+  CALL_ID = 'original-call'
   NOW = Time.utc(2026, 10, 26).freeze
 
   module_function
@@ -60,12 +67,13 @@ module UpgradeProbe
   end
 
   def seed_interrupt(thread)
-    chat = FakeChat.new do |fake|
-      fake.call_tool(**CALL)
-      fake.await([CALL])
-    end
+    tool = LiveHarness::FixtureLookup.new
+    chat = fixture_chat(tool)
+    stub_response(LiveHarness.tool_delta(tool, CALL_ID, { value: 'fixture' }), 'tool_calls')
     record, = stream(chat, input(thread, 'old'))
-    abort 'baseline did not interrupt' unless record.interrupted?
+    abort 'baseline did not interrupt' unless record.interrupted? && tool.calls.zero?
+
+    File.write("#{thread}-assistant.json", JSON.generate(chat.messages.last.to_h))
   end
 
   def seed
@@ -95,30 +103,40 @@ module UpgradeProbe
     input(thread, 'new', resume: [{ 'interruptId' => source.pending_interrupts.first.id, 'status' => status }])
   end
 
-  def resumed_chat(effects)
-    FakeChat.new(approvals: [CALL]) do |fake|
-      fake.call_tool(**CALL)
-      effects << 'synthetic effect' if fake.decisions[CALL[:id]] == :approved
-      fake.tool_result(content: 'fixture', tool_call_id: CALL[:id])
-    end
+  def fixture_chat(tool)
+    LiveHarness.chat(prompt: 'Lookup the fixture.', tool: tool, configuration: LiveHarness.offline_configuration)
+  end
+
+  def stub_response(delta, reason)
+    data = { id: 'fixture', model: 'fixture', choices: [{ index: 0, delta: delta, finish_reason: reason }] }
+    WebMock.stub_request(:post, 'https://openrouter.ai/api/v1/chat/completions')
+           .to_return(headers: { 'Content-Type' => 'text/event-stream' },
+                      body: "data: #{JSON.generate(data)}\n\ndata: [DONE]\n\n")
   end
 
   def assert_result(events)
     abort 'original call repeated' if events.any? { |event| event['type'] == 'TOOL_CALL_START' }
     result = events.select { |event| event['type'] == 'TOOL_CALL_RESULT' }
-    abort 'result association lost' unless result.size == 1 && result.first['toolCallId'] == CALL[:id]
+    abort 'result association lost' unless result.size == 1 && result.first['toolCallId'] == CALL_ID
+  end
+
+  def restored_chat(thread, tool)
+    chat = fixture_chat(tool)
+    chat.add_message(JSON.parse(File.read("#{thread}-assistant.json")).transform_keys(&:to_sym))
+    chat
   end
 
   def resume(thread, status)
     request = resume_request(thread, status)
-    effects = []
-    chat = resumed_chat(effects)
+    tool = LiveHarness::FixtureLookup.new
+    chat = restored_chat(thread, tool)
+    stub_response({ content: 'done' }, 'stop')
     record, events = stream(chat, request)
     abort 'resume did not succeed' unless record.succeeded?
 
     assert_result(events)
     assert_replay(stream(chat, request).last)
-    abort 'wrong effect count' unless effects.size == (status == 'resolved' ? 1 : 0)
+    abort 'wrong effect count' unless tool.calls == (status == 'resolved' ? 1 : 0)
   end
 
   def verify

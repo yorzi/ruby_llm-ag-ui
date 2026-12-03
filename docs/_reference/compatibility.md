@@ -24,7 +24,7 @@ dependency does.
 | Component | Range | Evidence |
 |---|---|---|
 | Ruby | `>= 3.3` | Recorded 0.4 CI passes on 3.3.12 and 3.4.11; 4.0.9 passes locally, and CI now includes 4.0. Ruby 3.2 is no longer supported |
-| RubyLLM | `>= 2.1`, `< 3.0` | 2.1.0 and 2.1.1 pass the 0.4 CI matrix; the recorded live session uses 2.1.1 |
+| RubyLLM | `>= 2.1`, `< 3.0` | 2.1.0 and 2.1.1 passed 1.0.0 release CI. The 1.0.1 local checks include 2.2.3. |
 | `ag-ui-protocol` | `~> 0.2.0` | 0.2.0 |
 | JSON | `>= 2.0`, `< 3` | 2.21.2 passes both Rails lines; JSON 3 removes the `quirks_mode` option used by Rails 8.0 |
 | Rails (adapter only) | `railties`, `actionpack`, `activerecord` `>= 8.0` | Recorded 0.4 CI passes on 8.0.5.1 and 8.1.4 with Ruby 3.3/3.4; both pass locally on Ruby 4.0.9 |
@@ -34,6 +34,20 @@ The pure-Ruby core uses `ruby_llm` and `ag-ui-protocol`, plus the patched
 standard-library gems required by the gemspec. Rails,
 `ToolViews`, `OpenUI` and `OddlyDock` are not runtime dependencies, and the Rails
 adapter is only loaded when `Rails::Railtie` is already defined.
+
+## RubyLLM 2.2.3 in 1.0.1
+
+On Ruby 3.3.5, the local 1.0.1 suite reports 322 examples on each of RubyLLM 2.1.0 and 2.1.1, and 323 on 2.2.3. Each run has zero failures and skips two opt-in provider checks. The pinned browser client passes 18 workflows against scripted chats, with all 242 received events schema-valid.
+
+The local 1.0.1 candidate covers Chat Completions, Responses, Anthropic, and Gemini tool streams with intercepted HTTP. It matches browser-facing call IDs to the RubyLLM invocation, handles approval questions through the 2.2 API, and preserves timeout and connection error codes. Ordinary questions and background task pauses without a pending approval still end with `unsupported_run_state`.
+
+A separate upgrade probe starts with the published 1.0.0 gem and RubyLLM 2.1.1. It persists two interrupts in SQLite and saves the assistant tool calls. A fresh process running the installed 1.0.1 gem and RubyLLM 2.2.3 restores the calls, approves one and declines the other. An exact retry returns the recorded result. The fixture records one tool execution for approval and zero for denial. The installed Rails host separately exercises a reloaded Active Record chat with the old empty approval marker, including refusal after its saved arguments change. These are local, offline checks using intercepted HTTP. See [Upgrading]({% link _reference/upgrading.md %}).
+
+## Using gem version 1.0.0 with RubyLLM
+
+Pin `gem "ruby_llm", "2.1.1"` in your Gemfile when using 1.0.0. Bundler also permits 2.2.3. On 2026-12-03 the same checkout on Ruby 3.3.5 ran 321 examples with zero failures on 2.1.1 and 36 failures on 2.2.3. Both runs skipped the two opt-in live checks. On 2.1.1 the pinned browser client also passed 18 scripted workflows and all 242 consumed events passed schema validation.
+
+With 2.2.3 the mapper expects key/value pairs while the tool-call collection yields call objects. The intercepted approval and denial flows both fail before they present an interrupt. A provider timeout also reaches the client as `provider_error` instead of `transport_timeout`. The focused reproduction is `bundle exec rspec spec/integration/live_harness_spec.rb` with `RUBY_LLM_VERSION=2.2.3` resolved in a separate bundle. These checks use a real RubyLLM chat and intercepted HTTP.
 
 ## What is asserted, and how
 
@@ -349,7 +363,7 @@ checks after download.
   providers, cancellation timing, timeouts, and network-loss recovery need
   separate evidence.
 - **Every RubyLLM patch release in the `>= 2.1, < 3.0` range.** The upper bound
-  is a dependency resolver bound; verified versions are 2.1.0 and 2.1.1. Future
+  is a dependency resolver bound; verified versions for 1.0.1 include 2.1.0, 2.1.1, and 2.2.3. Future
   2.x releases need the same checks before a compatibility claim.
 - **Rails versions before 8.0.** The adapter uses `Rails.setup!` and an
   initializer, and its specs run on 8.0/8.1. It may work on 7.2 and it is not
@@ -395,7 +409,7 @@ the local subclasses should be removed rather than kept.
 
 **A new RubyLLM 2.x minor** can change the callback contract (`before_tool_call`,
 `after_message`, `complete`'s streaming block), approval state (`waiting?`,
-`awaiting_approval?`, `pending_approvals`, `approve`, `deny`) or the shape of
+the 2.1 approval methods, or 2.2 questions and decisions) or the shape of
 chunks and messages. The mapper and run specs pin all of it, so an upgrade fails
 loudly instead of silently dropping content. A 3.0 would need a new adapter
 layer; the gemspec refuses it.
