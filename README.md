@@ -19,11 +19,10 @@ RubyLLM and AG-UI maintainers.
 ## Install
 
 ```ruby
-gem 'ruby_llm-ag_ui', '~> 1.0'
-gem 'ruby_llm', '2.1.1'
+gem 'ruby_llm-ag_ui', '~> 1.0', '>= 1.0.1'
 ```
 
-Run `bundle install` after adding the gems. The published 1.0.0 release needs the RubyLLM 2.1.1 pin for tool streaming and approval. The 1.0.1 development version also supports RubyLLM 2.2.3. Both require Ruby >= 3.3 and `ag-ui-protocol` 0.2.x.
+Run `bundle install` after adding the gems. Version 1.0.1 supports RubyLLM 2.1.0, 2.1.1, and 2.2.3. It requires Ruby >= 3.3 and `ag-ui-protocol` 0.2.x.
 
 ## Stream a run
 
@@ -60,7 +59,7 @@ bundle exec rake example # offline approval and resume demo, no API key needed
 The default suite is offline. Real client and provider verification is tracked
 in the [compatibility guide](https://rubyllm-ag-ui.wangyaodi.com/compatibility/).
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development and documentation rules,
-[ROADMAP.md](ROADMAP.md) for the proposed path to 1.0, and
+[ROADMAP.md](ROADMAP.md) for the proposed releases after 1.0, and
 [CHANGELOG.md](CHANGELOG.md) for shipped changes.
 
 ## License and security

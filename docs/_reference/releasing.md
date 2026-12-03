@@ -45,10 +45,7 @@ the public contract or its upgrade path, build the artifact, run
 `bundle exec ruby bin/verify-upgrade` with the previous published gem, and
 install it in a real application before you tag.
 
-Use the repository's [roadmap](https://github.com/yorzi/ruby_llm-ag-ui/blob/main/ROADMAP.md)
-for proposed iterations and the 1.0 release conditions. Guides describe available
-behavior; the roadmap describes planned work. Check the release's conditions
-before preparing its tag.
+Check the proposed release and its acceptance criteria before preparing its tag. See the [roadmap](https://github.com/yorzi/ruby_llm-ag-ui/blob/main/ROADMAP.md).
 
 ## Configure Trusted Publishing
 

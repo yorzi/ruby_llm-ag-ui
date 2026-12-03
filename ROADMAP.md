@@ -216,11 +216,6 @@ subagent events, client-supplied tool execution, Redis stores, job orchestration
 and live delta replay are not 1.0 requirements. Add one only when a reproducible
 host need fits this gem's integration boundary.
 
-## Next action
+## After 1.0
 
-1.0.0 is published on 2026-11-02. Its 21-job CI run and release workflow pass,
-the RubyGems and GitHub downloads match each other and the tag, and the stable,
-`/v0/`, and `/next/` documentation is deployed. Fixes after 1.0.0 ship as patch
-releases, and the public contract changes only in 2.0. Pick the next feature
-from the deferred list only when a host needs it. Live evidence for a second
-provider is needed only if a release claims one.
+[1.0.1](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.0.1) restores tool streaming and approval on RubyLLM 2.2.3, including approvals saved by Rails hosts before the upgrade. RubyLLM 2.1.0 and 2.1.1 remain supported. See the [compatibility evidence](docs/_reference/compatibility.md) and [upgrade guide](docs/_reference/upgrading.md).

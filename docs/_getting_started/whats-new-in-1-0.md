@@ -32,7 +32,7 @@ Report a problem with the versions from `RubyLLM::AgUI.config.to_h`, as
 ## Use Ruby 3.3 or Newer
 
 Ruby 3.2 reached end of life in March 2026, and 1.0 requires Ruby 3.3 or newer.
-CI tests Ruby 3.3, 3.4, and 4.0 with RubyLLM 2.1.0 and 2.1.1.
+The 1.0.0 CI matrix covered Ruby 3.3, 3.4, and 4.0 with RubyLLM 2.1.0 and 2.1.1. Patch 1.0.1 adds RubyLLM 2.2.3 and restores tool streaming, approval, and transport error handling on that version. See [Upgrading]({% link _reference/upgrading.md %}).
 
 ## Stream Tool Calls Correctly Across Protocols
 
