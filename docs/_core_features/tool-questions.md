@@ -72,6 +72,17 @@ The adapter supports string, integer, number and boolean fields, including choic
 
 If several calls ask questions together, send one resume entry for each pending question in a single run. Entries can arrive in any order. The server matches ids and validates the entire set before recording any answer. Submit a separate approval only when the server requests it.
 
+## Reopen or Abandon a Question
+
+```ruby
+record = store.latest_interrupted(scope: scope, thread_id: thread_id)
+prompts = Array(record&.pending_interrupts).map { |item| item.to_protocol.as_json }
+```
+
+Authenticate the reader and authorize the thread first. Return the pending prompts from a read-only host endpoint. Rebuild the same scoped chat with its tools when you receive the reply. A new client needs no previous run input.
+
+At or after `expiresAt`, send only `{"interruptId":"…","status":"cancelled"}` to abandon a question. You cannot submit an answer after expiry. An approval still rejects both decisions once expired. Never interpret a missing answer as consent.
+
 ## Choose a Store
 
 Both built-in stores implement the optional `redeem_questions(source:, decisions:, now:)` operation. It records decisions by interrupt id against a single revision of the latest interrupted run. Only the winner may continue the chat. A custom store with atomic revision checks in `save` can include `RubyLLM::AgUI::Store::QuestionRedemption`. Existing stores can omit it and keep serving approvals.

@@ -10,9 +10,10 @@ module RubyLLM
         def redeem_questions(source:, decisions:, now:)
           validate_questions!(source, decisions)
           updated = source.pending_interrupts.reduce(source) do |record, prompt|
-            raise ResumeRejectedError, 'question expired' if prompt.expired?(now)
+            decision = decisions.fetch(prompt.id)
+            raise ResumeRejectedError, 'question expired' if decision != Interrupt::CANCELLED && prompt.expired?(now)
 
-            record.replace_interrupt(prompt.decide(decisions.fetch(prompt.id), now: now), now: now)
+            record.replace_interrupt(prompt.decide(decision, now: now), now: now)
           end
           save(updated)
         rescue StaleRecordError

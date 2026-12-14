@@ -32,9 +32,14 @@ module RubyLLM
 
       private
 
+      def check_status!(saved, entry, now)
+        raise ResumeRejectedError, 'question expired' if entry.resolved? && saved.expired?(now)
+        raise ResumeRejectedError, 'decline without a payload' if entry.cancelled? && !entry.payload.nil?
+      end
+
       def decision(entry, prompts, now)
         saved = @source.interrupt(entry.interrupt_id)
-        raise ResumeRejectedError, 'question expired' if saved.expired?(now)
+        check_status!(saved, entry, now)
 
         prompt = prompts.find { |item| item.matches?(saved) }
         raise ResumeRejectedError, 'question changed' unless prompt

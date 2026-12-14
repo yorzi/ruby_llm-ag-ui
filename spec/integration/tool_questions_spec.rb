@@ -150,4 +150,26 @@ RSpec.describe 'RubyLLM tool questions', if: RubyLLM::Chat.method_defined?(:pend
     turn('reply', reply(two, 'cup'), reply(one, 'plate'))
     expect(answers).to contain_exactly([prompts[1]['toolCallId'], 'cup'], [prompts[0]['toolCallId'], 'plate'])
   end
+
+  it 'permits only abandonment at the expiry boundary' do
+    choose
+    now = Time.utc(2026, 12, 14)
+    clock = -> { now }
+    id = turn('ask', expires_in: 1, clock: clock).dig('outcome', 'interrupts', 0, 'id')
+    now += 1
+    expect { turn('reply', reply(id, 'cup'), clock: clock) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    decline = { 'interruptId' => id, 'status' => 'cancelled' }
+    expect { turn('reply', decline.merge('payload' => 'plate'), clock: clock) }
+      .to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    turn('reply', decline, clock: clock)
+    expect(answers).to eq([nil])
+    expect(source.interrupts.first).to be_cancelled
+  end
+
+  it 'leaves stores without question redemption on the original contract' do
+    legacy = Class.new(RubyLLM::AgUI::Store::MemoryStore) { undef_method :redeem_questions }.new
+    choose
+    expect(turn('ask', store: legacy)).to include('code' => 'unsupported_run_state')
+    expect(answers).to be_empty
+  end
 end
