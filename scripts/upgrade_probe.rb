@@ -11,6 +11,7 @@ require 'rails/generators/active_record'
 require 'ruby_llm/ag_ui'
 require 'stringio'
 require 'webmock'
+require_relative 'upgrade_inputs'
 require_relative '../spec/support/fake_chat'
 require_relative '../spec/support/live_harness'
 
@@ -28,6 +29,8 @@ ActiveRecord::Base.establish_connection(adapter: 'sqlite3',
 
 # One logical clock makes persisted interrupt expiry deterministic across phases.
 module UpgradeProbe
+  extend UpgradeInputs
+
   CALL_ID = 'original-call'
   NOW = Time.utc(2026, 10, 26).freeze
 
@@ -35,10 +38,6 @@ module UpgradeProbe
 
   def store
     @store ||= RubyLLM::AgUI::Rails::ActiveRecordStore.new(clock: -> { NOW })
-  end
-
-  def input(thread, run, resume: [])
-    RubyLLM::AgUI::Input.parse({ 'threadId' => thread, 'runId' => run, 'messages' => [], 'resume' => resume })
   end
 
   def stream(chat, input)
@@ -81,6 +80,7 @@ module UpgradeProbe
     chat = FakeChat.new { |fake| fake.stream(content: 'old result') }
     record, = stream(chat, input('completed', 'old'))
     abort 'baseline did not succeed' unless record.succeeded?
+    seed_booleans
     %w[approve deny].each { |thread| seed_interrupt(thread) }
     puts 'UPGRADE_BASELINE_PASS: generated schema, succeeded run, two persisted interrupts'
   end
@@ -142,6 +142,7 @@ module UpgradeProbe
   def verify
     abort 'generated files changed' unless generate('new-generated') == JSON.parse(File.read('generated.json'))
     reconnect
+    %w[state forwardedProps].each { |key| verify_boolean(key) }
     resume('approve', 'resolved')
     resume('deny', 'cancelled')
     puts 'UPGRADE_CANDIDATE_PASS: unchanged generator, reconnect, approval once, denial, scope isolation'

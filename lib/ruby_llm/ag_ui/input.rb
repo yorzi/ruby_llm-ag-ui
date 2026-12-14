@@ -211,8 +211,8 @@ module RubyLLM
           document['tools'] = array!(document['tools'], 'tools', max: RubyLLM::AgUI.config.max_tools)
           document['context'] = array!(document['context'], 'context', max: RubyLLM::AgUI.config.max_context)
           document['resume'] = array!(document['resume'], 'resume')
-          document['state'] ||= {}
-          document['forwardedProps'] ||= {}
+          document['state'] = {} if document['state'].nil?
+          document['forwardedProps'] = {} if document['forwardedProps'].nil?
         end
 
         def validate_protocol_version(value)
