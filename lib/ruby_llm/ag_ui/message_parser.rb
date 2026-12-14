@@ -109,6 +109,8 @@ module RubyLLM
 
         array!(value, "messages[#{index}].toolCalls").map do |call|
           object!(call, "messages[#{index}].toolCalls[]")
+          ::AgUiProtocol::Core::Types::ToolCall.new(id: call['id'], type: call['type'], function: call['function'],
+                                                    encrypted_value: call['encryptedValue'])
         end
       end
 

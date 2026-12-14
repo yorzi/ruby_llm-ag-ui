@@ -43,7 +43,7 @@ RSpec.describe RubyLLM::AgUI::Input do
         'parentRunId' => 'run-0',
         'state' => { 'step' => 1 },
         'forwardedProps' => { 'trace' => 'abc' },
-        'tools' => [{ 'name' => 'search' }],
+        'tools' => [{ 'name' => 'search', 'description' => 'Search' }],
         'context' => [{ 'description' => 'locale', 'value' => 'en' }],
         'resume' => [{ 'interruptId' => 'i1', 'status' => 'resolved', 'payload' => { 'ok' => true } }]
       )
@@ -79,7 +79,8 @@ RSpec.describe RubyLLM::AgUI::Input do
           { 'id' => 'm2', 'role' => 'developer', 'content' => 'dev' },
           { 'id' => 'm3', 'role' => 'user', 'content' => [{ 'type' => 'text', 'text' => 'hi' }] },
           { 'id' => 'm4', 'role' => 'assistant', 'content' => 'ok',
-            'toolCalls' => [{ 'id' => 'tc1', 'function' => { 'name' => 'search', 'arguments' => '{}' } }] },
+            'toolCalls' => [{ 'id' => 'tc1', 'type' => 'function',
+                              'function' => { 'name' => 'search', 'arguments' => '{}' } }] },
           { 'id' => 'm5', 'role' => 'tool', 'content' => 'result', 'toolCallId' => 'tc1' },
           { 'id' => 'm6', 'role' => 'activity', 'activityType' => 'PLAN', 'content' => { 'a' => 1 } },
           { 'id' => 'm7', 'role' => 'reasoning', 'content' => 'thinking' }
@@ -101,9 +102,10 @@ RSpec.describe RubyLLM::AgUI::Input do
     end
 
     it 'serializes a structured tool result to text' do
-      document = minimal.merge('messages' => [{ 'id' => 'm1', 'role' => 'tool', 'content' => [{ 'a' => 1 }],
+      parts = [{ 'type' => 'text', 'text' => 'hello' }]
+      document = minimal.merge('messages' => [{ 'id' => 'm1', 'role' => 'tool', 'content' => parts,
                                                 'toolCallId' => 'tc1' }])
-      expect(described_class.parse(json(document)).messages.first.content).to eq('[{"a":1}]')
+      expect(JSON.parse(described_class.parse(json(document)).messages.first.content)).to eq(parts)
     end
   end
 
