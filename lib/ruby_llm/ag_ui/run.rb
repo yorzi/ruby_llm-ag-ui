@@ -81,7 +81,7 @@ module RubyLLM
       end
 
       def claim
-        @resume.plan(now: @clock.call) if @resume.needed?
+        @resume.plan(now: @clock.call) if @resume.preflight?
         reservation = reserve
         @record = reservation.record
         return reservation if reservation.created? || Reconnect.serves?(@record)

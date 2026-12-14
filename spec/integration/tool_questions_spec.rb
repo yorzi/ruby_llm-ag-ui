@@ -172,4 +172,25 @@ RSpec.describe 'RubyLLM tool questions', if: RubyLLM::Chat.method_defined?(:pend
     expect(turn('ask', store: legacy)).to include('code' => 'unsupported_run_state')
     expect(answers).to be_empty
   end
+
+  it 'does not issue a new id or extend expiry when a client skips the pending question' do
+    choose
+    original = turn('ask', expires_in: 0)
+    expect { turn('different') }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    expect(turn('ask')).to eq(original)
+    expect(store.latest_run(scope: 'actor', thread_id: 't').run_id).to eq('ask')
+  end
+
+  it 'checks the stored question identity and arguments against the reloaded chat' do
+    choose
+    id = turn('ask').dig('outcome', 'interrupts', 0, 'id')
+    question = chat.pending_questions.first
+    allow(chat).to receive(:pending_questions).and_return([question])
+    allow(question).to receive(:id).and_return('different')
+    expect { turn('reply', reply(id, 'cup')) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    allow(question).to receive(:id).and_call_original
+    allow(question.tool_call).to receive(:arguments).and_return('order' => 43)
+    expect { turn('reply', reply(id, 'cup')) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    expect(source.pending_interrupts.first.id).to eq(id)
+  end
 end

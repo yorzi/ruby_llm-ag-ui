@@ -36,18 +36,21 @@ module RubyLLM
         @input.resume?
       end
 
+      def preflight?
+        needed? || @questions
+      end
+
       # Checks a new resume and builds its plan before the run opens a stream.
       # An existing identity is left to reservation and reconnect: an exact
       # retry reports its recorded outcome, never redeems the decision twice.
       def plan(now:)
         return self if existing_run?
+        return check_new_turn unless needed?
 
         source = interrupted_run
         @previous_call_ids = source.pending_interrupts.map(&:tool_call_id)
         if source.pending_interrupts.any?(&:question?)
-          raise ResumeRejectedError, 'question handling is disabled' unless @questions
-
-          @answers = QuestionAnswers.new(@chat, source, @input.resume).plan(now)
+          @answers = plan_answers(source, now)
         else
           @plan = @input.resume.map { |entry| plan_entry(source, entry, now) }
         end
@@ -71,6 +74,22 @@ module RubyLLM
       end
 
       private
+
+      # A fresh run id cannot renew a Tool#ask prompt or reset its deadline.
+      def check_new_turn
+        source = @store.latest_interrupted(scope: @scope, thread_id: @input.thread_id)
+        if source&.pending_interrupts&.any?(&:question?)
+          raise ResumeRejectedError, 'answer or abandon the pending question first'
+        end
+
+        self
+      end
+
+      def plan_answers(source, now)
+        raise ResumeRejectedError, 'question handling is disabled' unless @questions
+
+        QuestionAnswers.new(@chat, source, @input.resume).plan(now)
+      end
 
       def existing_run?
         @store.find(scope: @scope, thread_id: @input.thread_id, run_id: @input.run_id)

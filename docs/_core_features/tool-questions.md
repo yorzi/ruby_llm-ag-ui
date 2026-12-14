@@ -81,7 +81,7 @@ prompts = Array(record&.pending_interrupts).map { |item| item.to_protocol.as_jso
 
 Authenticate the reader and authorize the thread first. Return the pending prompts from a read-only host endpoint. Rebuild the same scoped chat with its tools when you receive the reply. A new client needs no previous run input.
 
-At or after `expiresAt`, send only `{"interruptId":"…","status":"cancelled"}` to abandon a question. You cannot submit an answer after expiry. An approval still rejects both decisions once expired. Never interpret a missing answer as consent.
+Answer or decline the pending questions before starting another turn on this thread. An identical retry returns the saved outcome without extending the deadline. At or after `expiresAt`, send only `{"interruptId":"…","status":"cancelled"}` to abandon a question. You cannot submit an answer after expiry. An approval still rejects both decisions once expired. Never interpret a missing answer as consent.
 
 ## Choose a Store
 
