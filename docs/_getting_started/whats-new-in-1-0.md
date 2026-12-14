@@ -29,6 +29,12 @@ Versioning: a change that breaks it waits for 2.0. See the
 Report a problem with the versions from `RubyLLM::AgUI.config.to_h`, as
 [Compatibility]({% link _reference/compatibility.md %}) describes.
 
+## Handle Refused Runs in 1.0.2
+
+When a client retries a run ID with different input or answers an expired approval, Rails and the Rack example return HTTP 409 before streaming. In your own Rack host, call `run.prepare` before choosing the response status. See [Streaming Runs]({% link _core_features/streaming-runs.md %}).
+
+The adapter preserves application keys, null members, and array positions in input echoes and progress. The saved sequence includes the closing events. Check [Upgrading]({% link _reference/upgrading.md %}) for stricter field validation and changes to retry identity.
+
 ## Use Ruby 3.3 or Newer
 
 Ruby 3.2 reached end of life in March 2026, and 1.0 requires Ruby 3.3 or newer.

@@ -19,10 +19,12 @@ RubyLLM and AG-UI maintainers.
 ## Install
 
 ```ruby
-gem 'ruby_llm-ag_ui', '~> 1.0', '>= 1.0.1'
+gem 'ruby_llm-ag_ui', '~> 1.0', '>= 1.0.2'
 ```
 
-Run `bundle install` after adding the gems. Version 1.0.1 supports RubyLLM 2.1.0, 2.1.1, and 2.2.3. It requires Ruby >= 3.3 and `ag-ui-protocol` 0.2.x.
+Run `bundle install` after adding the gems. Version 1.0.2 supports RubyLLM 2.1.0, 2.1.1, and 2.2.3. It requires Ruby >= 3.3 and `ag-ui-protocol` 0.2.x.
+
+If you store runs, check the [upgrade guide](https://rubyllm-ag-ui.wangyaodi.com/upgrading/) before retrying requests from earlier versions. The adapter now validates nested fields and distinguishes explicit `false` from omission.
 
 ## Stream a run
 

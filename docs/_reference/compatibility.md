@@ -24,7 +24,7 @@ dependency does.
 | Component | Range | Evidence |
 |---|---|---|
 | Ruby | `>= 3.3` | Recorded 0.4 CI passes on 3.3.12 and 3.4.11; 4.0.9 passes locally, and CI now includes 4.0. Ruby 3.2 is no longer supported |
-| RubyLLM | `>= 2.1`, `< 3.0` | 2.1.0 and 2.1.1 passed 1.0.0 release CI. The 1.0.1 local checks include 2.2.3. |
+| RubyLLM | `>= 2.1`, `< 3.0` | Local 1.0.2 checks cover 2.1.0, 2.1.1, and 2.2.3 on both Rails lines. |
 | `ag-ui-protocol` | `~> 0.2.0` | 0.2.0 |
 | JSON | `>= 2.0`, `< 3` | 2.21.2 passes both Rails lines; JSON 3 removes the `quirks_mode` option used by Rails 8.0 |
 | Rails (adapter only) | `railties`, `actionpack`, `activerecord` `>= 8.0` | Recorded 0.4 CI passes on 8.0.5.1 and 8.1.4 with Ruby 3.3/3.4; both pass locally on Ruby 4.0.9 |
@@ -35,11 +35,13 @@ standard-library gems required by the gemspec. Rails,
 `ToolViews`, `OpenUI` and `OddlyDock` are not runtime dependencies, and the Rails
 adapter is only loaded when `Rails::Railtie` is already defined.
 
-## Check the 1.0.2 candidate
+## Local verification for 1.0.2
+
+On Ruby 3.3.5, the offline suite passes on Rails 8.0.5.2 and 8.1.4. Each Rails line reports 389 examples on RubyLLM 2.1.0 and 2.1.1, and 390 on 2.2.3. Each run has zero failures and skips two opt-in provider checks. The browser suite passes 25 workflows with `@ag-ui/client` 1.0.5 and validates 269 events against the schema.
 
 The input suite checks 42 upstream cases against the frozen schema. It accepts 25 valid requests, converts or strips unsupported parts in three more with warnings, and rejects 14 malformed inputs. For each accepted case, it validates the decoded SSE start event and compares the echo to the normalized input.
 
-Run `bundle exec ruby scripts/check_package_host.rb --built --http` after building the candidate. This installs the artifact into a temporary host and tests both HTTP endpoints with Puma on loopback. It checks malformed input, changed retries, expired decisions, and the recorded outcome of a completed turn. The two-artifact upgrade check also exercises earlier records with explicit false values. See [Releasing]({% link _reference/releasing.md %}).
+Run `bundle exec ruby scripts/check_package_host.rb --built --http` after building the gem. This installs the artifact into a temporary host and tests both HTTP endpoints with Puma on loopback. It checks malformed input, changed retries, expired decisions, and the recorded outcome of a completed turn. Upgrades from 1.0.0 and 1.0.1 preserve the original record and return HTTP 409 on an ambiguous retry with explicit `false`. See [Releasing]({% link _reference/releasing.md %}).
 
 ## RubyLLM 2.2.3 in 1.0.1
 
