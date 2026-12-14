@@ -138,7 +138,11 @@ module RubyLLM
         # input rather than escaping as an encoder error.
         def parse
           document = strip_unknown_members(decode(read_body))
+          missing = document.key(nil)
+          raise InvalidInputError, "#{missing} is required." if missing
+
           validate_common(document)
+          InputMembers.new(strict: @strict, &method(:warn_input)).normalize(document)
           build(document)
         rescue JSON::GeneratorError
           raise MalformedInputError, 'The request body must be valid UTF-8 JSON.'
@@ -187,18 +191,17 @@ module RubyLLM
 
         def strip_unknown_members(document)
           unknown = document.keys - TOP_LEVEL_KEYS
-          reject_unknown!(unknown) if @strict && !unknown.empty?
-          unknown.sort.each { |key| warn_unknown(key) }
+          if @strict && !unknown.empty?
+            raise InvalidInputError, "Unknown RunAgentInput members: #{unknown.sort.join(', ')}."
+          end
+
+          unknown.sort.each { |key| warn_input("stripped unknown RunAgentInput member #{key.inspect}") }
           document.slice(*TOP_LEVEL_KEYS)
         end
 
-        def reject_unknown!(unknown)
-          raise InvalidInputError, "Unknown RunAgentInput members: #{unknown.sort.join(', ')}."
-        end
-
-        def warn_unknown(key)
-          @warnings << "stripped unknown RunAgentInput member #{key.inspect}"
-          @logger&.warn("[ruby_llm_ag_ui] stripped unknown RunAgentInput member #{key.inspect}")
+        def warn_input(message)
+          @warnings << message
+          @logger&.warn("[ruby_llm_ag_ui] #{message}")
         end
 
         def validate_common(document)
@@ -271,11 +274,9 @@ module RubyLLM
 
         def build_tool(value)
           hash = object!(value, 'tools[]')
-          {
-            'name' => identifier!(hash['name'], 'tools[].name'),
-            'description' => optional_string(hash['description'], 'tools[].description'),
-            'parameters' => hash['parameters']
-          }.freeze
+          identifier!(hash['name'], 'tools[].name')
+          string!(hash['description'], 'tools[].description')
+          { 'parameters' => nil }.merge(hash).freeze
         end
 
         def build_context(value)

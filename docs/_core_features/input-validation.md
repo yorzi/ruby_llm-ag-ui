@@ -37,7 +37,7 @@ puts [input.thread_id, input.run_id].join('/')
 
 ## Unknown Members and Limits
 
-By default, top-level members outside the pinned schema are stripped and recorded in `warnings`. Set `strict: true` to reject them. The parser also bounds the request body, nesting depth, and counts for messages, tools, and context.
+By default, the parser strips unknown fields from protocol objects and records their paths in `warnings`. This includes nested messages, tool calls, and content sources. An unknown part or source kind removes the whole part. Set `strict: true` to reject those additions. The parser keeps your application data in state, forwarded properties, metadata, tool parameters, and resume payloads. It also bounds the request body, nesting depth, and counts for messages, tools, and context.
 
 ```ruby
 input = RubyLLM::AgUI::Input.parse({
@@ -52,6 +52,12 @@ input.warnings
 ```
 
 Pass `max_bytes:` to set a per-parse body limit. Configure `max_messages`, `max_tools`, and `max_context` on `RubyLLM::AgUI.config`. Invalid JSON, unsupported protocol versions, missing identifiers, and invalid message shapes raise an `InputError` subclass before a run starts.
+
+## Send Valid Tools and Messages
+
+Provide both `name` and `description` for each tool. Include `type: "function"` on each assistant tool call. Omit absent optional fields. If you send a structured tool result, use a list of content parts or encode your application object as JSON text.
+
+Legacy `binary` attachments with a MIME type and data or a URL become image, audio, video, or document parts. You get a warning for each conversion. The adapter uses the normalized input for both the run digest and the start event.
 
 ## Parsed Data Does Not Grant Trust
 
