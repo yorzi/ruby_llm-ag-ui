@@ -24,7 +24,7 @@ npm ci
 bin/check-browser
 bundle exec bundle-audit check --update
 bundle exec rake build
-bundle exec ruby scripts/check_package_host.rb --built
+bundle exec ruby scripts/check_package_host.rb --built --http
 bundle exec ruby bin/verify-package --rails --audit
 docs/bin/build.sh
 python3 scripts/check_docs_links.py

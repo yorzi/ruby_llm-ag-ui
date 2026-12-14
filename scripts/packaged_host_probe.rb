@@ -4,12 +4,21 @@
 # to GEM_HOME. Development dependencies remain available through GEM_PATH.
 # Activate its dependency constraints before Rails can select a JSON version.
 gem 'ruby_llm-ag_ui'
+json = Gem.loaded_specs.fetch('ruby_llm-ag_ui').runtime_dependencies.find { |dependency| dependency.name == 'json' }
+gem 'json', json.requirement
+# Resolve shared dependencies before RubyGems can select a different Rails
+# patch through an unrelated installed application.
+gem 'concurrent-ruby'
+%w[activesupport activemodel activerecord actionview actionpack railties].each do |name|
+  gem name, ENV.fetch('HOST_RAILS_VERSION')
+end
+require_relative 'host_http_probe' if ENV['CHECK_PACKAGE_HTTP'] == '1'
 require_relative '../examples/client/database'
 require 'json_schemer'
 
 loaded = $LOADED_FEATURES.find { |file| file.end_with?('/ruby_llm/ag_ui.rb') }
 abort "wrong entrypoint: #{loaded}" unless File.realpath(loaded) == File.realpath(ENV.fetch('EXPECTED_ENTRYPOINT'))
-versions = %w[ruby_llm ruby_llm-ag_ui railties ag-ui-protocol].to_h do |name|
+versions = %w[ruby_llm ruby_llm-ag_ui railties ag-ui-protocol json].to_h do |name|
   [name, Gem.loaded_specs.fetch(name).version.to_s]
 end
 puts "HOST_VERSIONS: #{versions}"
@@ -22,6 +31,7 @@ def events(response)
 end
 
 AgUiDemo.with_host do |host|
+  HostHttpProbe.run(host) if ENV['CHECK_PACKAGE_HTTP'] == '1'
   request = Rack::MockRequest.new(host)
   %w[core agent].each do |endpoint|
     body = { 'threadId' => "package-#{endpoint}", 'runId' => 'first', 'messages' => [] }

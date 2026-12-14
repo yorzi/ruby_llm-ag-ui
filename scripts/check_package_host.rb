@@ -36,7 +36,8 @@ Dir.mktmpdir('ag-ui-installed-host-') do |workspace|
   environment = {
     'GEM_HOME' => home, 'GEM_PATH' => ([home] + Gem.path).join(File::PATH_SEPARATOR),
     'RUBYOPT' => nil, 'RUBYLIB' => nil, 'BUNDLE_GEMFILE' => nil, 'BUNDLE_BIN_PATH' => nil,
-    'EXPECTED_ENTRYPOINT' => expected
+    'EXPECTED_ENTRYPOINT' => expected, 'CHECK_PACKAGE_HTTP' => ARGV.include?('--http') ? '1' : '0',
+    'HOST_RAILS_VERSION' => Gem.loaded_specs.fetch('railties').version.to_s
   }
   output, error, result = Open3.capture3(environment, RbConfig.ruby,
                                          File.join(root, 'scripts/packaged_host_probe.rb'), chdir: workspace)

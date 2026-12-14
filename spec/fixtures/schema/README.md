@@ -12,3 +12,7 @@
 It is never edited here. To move to a newer schema commit, copy the file
 again, update this note and `RubyLLM::AgUI::Protocol::SCHEMA_COMMIT`, and
 re-run the conformance specs.
+
+## Input fixtures
+
+`input-cases.json` combines the 42 JSON inputs from [AG-UI 1.0 fixtures](https://github.com/ag-ui-protocol/ag-ui/tree/e7a89e1d02d1c4986125d56321c8984b70986b08/spec/1.0/fixtures) for `RunAgentInput`, `Tool`, `ResumeEntry`, `UserMessage`, and `ToolMessage`. Each key is the original path without the extension. Values are unchanged. The integration spec checks the upstream labels against the frozen schema, then checks the encoded start event or the expected refusal. Three invalid wire values have a supported conversion or removal with a warning. See [the upstream license](LICENSE.ag-ui).
