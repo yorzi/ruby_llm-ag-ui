@@ -146,6 +146,56 @@ for (const backend of ['core', 'rails']) {
     expect((await stats(page, request)).turns).toBe(2);
   });
 
+  test(`${backend}: a refused resume shows the HTTP status and offers recovery`, async ({ page, request }) => {
+    await page.goto(`/?backend=${backend}`);
+    await page.locator('#run').click();
+    await expect(page.locator('#status')).toHaveText('interrupt');
+    await page.route(backend === 'rails' ? '**/agent' : '**/core', (route) =>
+      route.fulfill({ status: 409, contentType: 'text/plain', body: 'refused' }), { times: 1 });
+    await page.locator('#deny').click();
+    await expect(page.locator('#status')).toContainText('HTTP 409', { timeout: 2000 });
+    await expect(page.locator('#run')).toBeDisabled();
+    await expect(page.locator('#approve')).toBeEnabled();
+    await expect(page.locator('#approval')).toBeVisible();
+    expect((await stats(page, request)).effects).toBe(0);
+    await page.locator('#deny').click();
+    await expect(page.locator('#status')).toHaveText('success');
+    expect((await stats(page, request)).effects).toBe(0);
+    await page.locator('#reset').click();
+    await expect(page.locator('#run')).toBeEnabled();
+  });
+
+  test(`${backend}: an expired decision offers a new conversation without posting`, async ({ page, request }) => {
+    await page.goto(`/?backend=${backend}`);
+    await page.locator('#run').click();
+    await expect(page.locator('#status')).toHaveText('interrupt');
+    const original = await page.evaluate(() => window.demo.input.runId);
+    await page.clock.setFixedTime(new Date(Date.now() + 3600_000));
+    await page.locator('#deny').click();
+    await expect(page.locator('#status')).toContainText('expired', { timeout: 2000 });
+    expect(await page.evaluate(() => window.demo.input.runId)).toBe(original);
+    await expect(page.locator('#approval')).toBeHidden();
+    await expect(page.locator('#run')).toBeDisabled();
+    await expect(page.locator('#reset')).toBeEnabled();
+    expect((await stats(page, request)).effects).toBe(0);
+  });
+
+  test(`${backend}: an empty stream releases controls on both run and reconnect`, async ({ page }) => {
+    await page.goto(`/?backend=${backend}&scenario=text`);
+    const ids = [];
+    await page.route(backend === 'rails' ? '**/agent' : '**/core', (route) => {
+      ids.push(route.request().postDataJSON().runId);
+      return route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' });
+    });
+    for (const action of ['run', 'reconnect']) {
+      await page.locator('#' + action).click();
+      await expect(page.locator('#status')).toContainText('incomplete', { timeout: 2000 });
+      await expect(page.locator('#reconnect')).toBeEnabled();
+      await expect(page.locator('#reset')).toBeEnabled();
+    }
+    expect(ids).toEqual([ids[0], ids[0]]);
+  });
+
   test(`${backend}: timeout is a sanitized failure`, async ({ page }) => {
     await page.goto(`/?backend=${backend}&scenario=timeout`);
     await page.getByRole('button', { name: 'Run turn', exact: true }).click();
