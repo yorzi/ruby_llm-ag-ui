@@ -24,7 +24,11 @@ module RubyLLM
       # The answer the client supplies, for an interrupt that asked for one.
       attr_reader :payload
 
-      def initialize(interrupt_id:, status:, payload: nil)
+      # Optional client context, kept separate from the answer.
+      attr_reader :metadata
+
+      def initialize(interrupt_id:, status:, payload: nil, metadata: nil)
+        @metadata = Immutable.copy(metadata)
         @interrupt_id = Immutable.copy(interrupt_id)
         @status = Immutable.copy(status)
         @payload = Immutable.copy(payload)
@@ -42,7 +46,9 @@ module RubyLLM
       end
 
       def to_h
-        { 'interruptId' => interrupt_id, 'status' => status, 'payload' => payload }
+        entry = { 'interruptId' => interrupt_id, 'status' => status, 'payload' => payload }
+        entry['metadata'] = metadata if metadata
+        entry
       end
     end
   end

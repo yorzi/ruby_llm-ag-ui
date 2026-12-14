@@ -47,6 +47,8 @@ with upgrade steps.
 | `Redaction.default`, `.none` and a host callable | Transform tool output and opt-in progress; nil uses the default redactor. |
 | `Coverage` | Inspect produced and unsupported event types for the pinned schema. |
 
+`ResumeEntry#payload` contains the answer. `ResumeEntry#metadata` returns the optional client context as immutable JSON or `nil` when omitted. Treat it as untrusted input and keep authorization in the host.
+
 `Mapper` is an advanced event projection API. Its documented methods accept
 RubyLLM chunks, messages, and tool calls; they return events and do not persist
 or execute work. Prefer `Run` when you need identity and terminal guarantees.

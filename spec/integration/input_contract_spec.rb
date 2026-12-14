@@ -42,6 +42,17 @@ RSpec.describe 'Run input on the wire' do
     expect { parse(fields, strict: true) }.to raise_error(RubyLLM::AgUI::InvalidInputError)
   end
 
+  it 'keeps reply metadata separate from the typed answer' do
+    reply = resume.merge('payload' => false)
+    entry = parse({ 'resume' => [reply] }).resume.first
+    expect(entry.metadata).to eq(opaque)
+    expect(entry.metadata.fetch('extra')).to be_frozen
+    expect(entry.payload).to be(false)
+    expect(entry.to_h).to eq(reply)
+    bare = reply.except('metadata')
+    expect(parse({ 'resume' => [bare] }).resume.first.to_h).to eq(bare)
+  end
+
   def user(parts)
     { 'messages' => [{ 'role' => 'user', 'id' => 'm', 'content' => parts }] }
   end
