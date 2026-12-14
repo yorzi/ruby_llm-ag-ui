@@ -53,8 +53,9 @@ module RubyLLM
         attr_reader :protocol_version
 
         def initialize(protocol_version: PROTOCOL_VERSION, **rest)
-          @protocol_version = protocol_version
           super(**rest)
+          # Newer SDKs initialize this field too. The adapter declares its own version.
+          @protocol_version = protocol_version
         end
 
         def to_h
