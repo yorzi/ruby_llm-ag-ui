@@ -75,10 +75,12 @@ module RubyLLM
 
       private
 
-      # A fresh run id cannot renew a Tool#ask prompt or reset its deadline.
+      # A fresh run id cannot renew a Tool#ask prompt or reset its deadline. A
+      # question settled outside this adapter waits on nobody and blocks nothing.
       def check_new_turn
         source = @store.latest_interrupted(scope: @scope, thread_id: @input.thread_id)
-        if source&.pending_interrupts&.any?(&:question?)
+        saved = source ? source.pending_interrupts.select(&:question?) : []
+        if saved.any? { |interrupt| ToolQuestion.waiting?(@chat, interrupt) }
           raise ResumeRejectedError, 'answer or abandon the pending question first'
         end
 

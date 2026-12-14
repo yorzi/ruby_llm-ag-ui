@@ -132,16 +132,19 @@ RSpec.describe 'RubyLLM tool questions', if: RubyLLM::Chat.method_defined?(:pend
     expect(answers).to eq([['plate', { quantity: 2, ship_to: 'desk', gift_wrap: false }]])
   end
 
-  it 'routes simultaneous replies by id in either order and validates all before applying any' do
+  def ask_twice
     results = answers
     ask_with do |tool_call:|
       item = ask("Item for #{tool_call.id}?", choices: %w[cup plate])
       results << [tool_call.id, item]
       'done'
     end
-    original = chat.messages.last.tool_calls.values.first
-    other = RubyLLM::ToolCall.new(id: 'another', name: original.name, arguments: {})
-    chat.messages.last.tool_calls[other.id] = other
+    calls = chat.messages.last.tool_calls
+    calls['another'] = RubyLLM::ToolCall.new(id: 'another', name: calls['choice'].name, arguments: {})
+  end
+
+  it 'routes simultaneous replies by id in either order and validates all before applying any' do
+    ask_twice
     prompts = turn('ask').fetch('outcome').fetch('interrupts')
     expect(prompts.size).to eq(2)
     one, two = prompts.map { |prompt| prompt['id'] }
@@ -179,6 +182,37 @@ RSpec.describe 'RubyLLM tool questions', if: RubyLLM::Chat.method_defined?(:pend
     expect { turn('different') }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
     expect(turn('ask')).to eq(original)
     expect(store.latest_run(scope: 'actor', thread_id: 't').run_id).to eq('ask')
+  end
+
+  it 'starts a new turn once the host has settled the question outside AG-UI' do
+    choose
+    id = turn('ask').dig('outcome', 'interrupts', 0, 'id')
+    chat.answer(chat.pending_questions.first, 'plate')
+    expect { turn('late', reply(id, 'cup')) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    expect(turn('next').dig('outcome', 'type')).to eq('success')
+    expect(answers).to eq(['plate'])
+  end
+
+  it 'abandons a prompt settled elsewhere and still answers the question that waits' do
+    ask_twice
+    settled, waiting = turn('ask').dig('outcome', 'interrupts').map { |prompt| prompt['id'] }
+    chat.answer(chat.pending_questions.first, 'plate')
+    expect { turn('next') }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    expect { turn('reply', reply(settled, 'cup'), reply(waiting, 'cup')) }
+      .to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    event = turn('reply', { 'interruptId' => settled, 'status' => 'cancelled' }, reply(waiting, 'cup'))
+    expect(event.dig('outcome', 'type')).to eq('success')
+    expect(answers).to contain_exactly(%w[choice plate], %w[another cup])
+  end
+
+  it 'abandons a prompt whose call left the chat without declining anything' do
+    choose
+    id = turn('ask').dig('outcome', 'interrupts', 0, 'id')
+    chat.messages.clear
+    event = turn('reply', { 'interruptId' => id, 'status' => 'cancelled' })
+    expect(event.dig('outcome', 'type')).to eq('success')
+    expect(source.interrupts.first).to be_cancelled
+    expect(answers).to be_empty
   end
 
   it 'checks the stored question identity and arguments against the reloaded chat' do

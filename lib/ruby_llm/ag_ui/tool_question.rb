@@ -8,6 +8,12 @@ module RubyLLM
         chat.pending_questions.reject(&:approval?).map { |question| new(question) }
       end
 
+      # Whether the chat still waits on the saved prompt. The host can settle a
+      # question through RubyLLM, or clear the chat, without this adapter.
+      def self.waiting?(chat, saved)
+        chat.pending_questions.any? { |question| question.id == saved.question_id }
+      end
+
       def initialize(question)
         @question = question
         @call = question.tool_call

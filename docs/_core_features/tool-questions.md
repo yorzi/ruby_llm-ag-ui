@@ -83,6 +83,8 @@ Authenticate the reader and authorize the thread first. Return the pending promp
 
 Answer or decline the pending questions before starting another turn on this thread. An identical retry returns the saved outcome without extending the deadline. At or after `expiresAt`, send only `{"interruptId":"…","status":"cancelled"}` to abandon a question. You cannot submit an answer after expiry. An approval still rejects both decisions once expired. Never interpret a missing answer as consent.
 
+Your application can also settle a question through RubyLLM, with `chat.answer` or its chat UI. The adapter then refuses an answer to the old prompt and lets the next turn proceed. If another question still waits, send `cancelled` for the settled prompt beside your answer to the open one. Cancelling a settled prompt changes nothing on the chat.
+
 ## Choose a Store
 
 Both built-in stores implement the optional `redeem_questions(source:, decisions:, now:)` operation. It records decisions by interrupt id against a single revision of the latest interrupted run. Only the winner may continue the chat. A custom store with atomic revision checks in `save` can include `RubyLLM::AgUI::Store::QuestionRedemption`. Existing stores can omit it and keep serving approvals.

@@ -13,6 +13,8 @@ def check_questions(first, model, directory)
   require_relative 'persisted_question_probe'
   chat = first.chats.create!(ag_ui_thread_id: 'questions', ruby_llm_model_id: model.id)
   PersistedQuestionProbe.verify(chat, directory)
+  elsewhere = first.chats.create!(ag_ui_thread_id: 'elsewhere', ruby_llm_model_id: model.id)
+  PersistedQuestionProbe.verify_settled_elsewhere(elsewhere)
 end
 
 Dir.mktmpdir('ag-ui-rails-models-') do |directory|

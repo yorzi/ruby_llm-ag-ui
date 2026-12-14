@@ -24,13 +24,16 @@ module RubyLLM
       def apply(store, now)
         plan(now)
         Persistence.write { store.redeem_questions(source: @source, decisions: @decisions, now: now) }
-        @entries.each do |entry|
-          id = @source.interrupt(entry.interrupt_id).question_id
-          entry.resolved? ? @chat.answer(id, entry.payload) : @chat.decline(id)
-        end
+        @entries.each { |entry| settle(@source.interrupt(entry.interrupt_id), entry) }
       end
 
       private
+
+      def settle(saved, entry)
+        return @chat.answer(saved.question_id, entry.payload) if entry.resolved?
+
+        @chat.decline(saved.question_id) if ToolQuestion.waiting?(@chat, saved)
+      end
 
       def check_status!(saved, entry, now)
         raise ResumeRejectedError, 'question expired' if entry.resolved? && saved.expired?(now)
@@ -40,12 +43,14 @@ module RubyLLM
       def decision(entry, prompts, now)
         saved = @source.interrupt(entry.interrupt_id)
         check_status!(saved, entry, now)
+        # Abandoning a prompt grants nothing, so it needs no match on the chat.
+        return [saved.id, Interrupt::CANCELLED] unless entry.resolved?
 
         prompt = prompts.find { |item| item.matches?(saved) }
         raise ResumeRejectedError, 'question changed' unless prompt
 
-        prompt.validate!(entry.payload) if entry.resolved?
-        [saved.id, entry.resolved? ? Interrupt::ANSWERED : Interrupt::CANCELLED]
+        prompt.validate!(entry.payload)
+        [saved.id, Interrupt::ANSWERED]
       end
     end
   end

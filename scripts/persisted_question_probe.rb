@@ -29,6 +29,16 @@ module PersistedQuestionProbe
     puts 'RAILS_QUESTIONS_PASS: two workers, one answer, replay, form after reload'
   end
 
+  # RubyLLM's own question form can answer the same persisted call.
+  def verify_settled_elsewhere(chat)
+    seed(chat)
+    Chat.find(chat.id).answer(chat.pending_questions.first.id, 'plate')
+    record = run(chat, 'next').stream(to: StringIO.new)
+    abort "form missing: #{record.failure}" unless record.awaiting_approval?
+
+    puts 'RAILS_QUESTIONS_PASS: an answer outside AG-UI leaves the thread usable'
+  end
+
   def seed(chat)
     tool = Draft.new
     PersistedApprovalProbe.configure(chat, tool)
