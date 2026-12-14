@@ -24,6 +24,7 @@ function run(command, args, env = process.env) {
   });
 }
 try {
+  await run('node', ['--test', 'spec/client/order.test.mjs']);
   await run('node', ['scripts/build-demo.mjs']);
   await run('node', ['node_modules/@playwright/test/cli.js', 'test', ...process.argv.slice(2)], {
     ...process.env, BROWSER_ARTIFACTS: artifacts, DEMO_PID_FILE: pidFile,
