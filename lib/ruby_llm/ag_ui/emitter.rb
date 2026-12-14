@@ -54,27 +54,21 @@ module RubyLLM
 
       # Closes the run as succeeded.
       def succeed
-        @record = persist(@record.finish(RunRecord::SUCCEEDED, now: now))
-        close(run_finished(Protocol.success_outcome))
-        @record
+        close(@record.finish(RunRecord::SUCCEEDED, now: now), run_finished(Protocol.success_outcome))
       end
 
       # Closes a run that was stopped before it completed. Never reported as a
       # success: the outcome carries the protocol's own "cancelled"
       # discriminator, which 0.2.0 cannot express.
       def cancel
-        @record = persist(@record.finish(RunRecord::CANCELLED, now: now))
-        close(run_finished(Protocol.cancelled_outcome))
-        @record
+        close(@record.finish(RunRecord::CANCELLED, now: now), run_finished(Protocol.cancelled_outcome))
       end
 
       # Closes the run as paused, recording +interrupts+ so a later resume can
       # answer them by id. At least one must be unresolved, which RunRecord
       # enforces.
       def interrupt(interrupts)
-        @record = persist(@record.interrupted(interrupts, now: now))
-        close(run_finished(Protocol.interrupt_outcome(interrupts)))
-        @record
+        close(@record.interrupted(interrupts, now: now), run_finished(Protocol.interrupt_outcome(interrupts)))
       end
 
       # Closes the run as failed with a sanitized RUN_ERROR.
@@ -86,9 +80,8 @@ module RubyLLM
         message, code = ErrorSanitizer.sanitize(error)
         failure = { 'message' => message, 'code' => code }
         @logger&.warn("[ruby_llm_ag_ui] run #{@record.run_id} failed: #{error.class}")
-        @record = persist(@record.finish(RunRecord::FAILED, now: now, failure: failure))
-        close(::AgUiProtocol::Core::Events::RunErrorEvent.new(message: message, code: code))
-        @record
+        failed = @record.finish(RunRecord::FAILED, now: now, failure: failure)
+        close(failed, ::AgUiProtocol::Core::Events::RunErrorEvent.new(message: message, code: code))
       end
 
       private
@@ -101,10 +94,12 @@ module RubyLLM
         @detached = true
       end
 
-      # Closes whatever content is still open, then writes the terminal event.
-      def close(terminal_event)
-        write(@mapper.close)
-        write(terminal_event)
+      # Save the entire closing sequence in the same revision as the outcome.
+      def close(outcome, terminal_event)
+        events = [*@mapper.close, terminal_event]
+        final = events.reduce(outcome) { |record, _event| record.advance(now: now) }
+        @record = persist(final)
+        replay(events)
       end
 
       def run_finished(outcome)

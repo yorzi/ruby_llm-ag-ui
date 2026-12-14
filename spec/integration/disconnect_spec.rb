@@ -27,7 +27,10 @@ RSpec.describe 'Transport lifecycle' do
       end
       sink = DisconnectStream.new(at: event)
 
-      expect(run(chat, to: sink)).to be_succeeded
+      live = run(chat, to: sink)
+      expect(live).to be_succeeded
+      saved = store.find(scope: 'actor:1', thread_id: 't', run_id: 'r')
+      expect(saved).to have_attributes(sequence: live.sequence, revision: live.revision)
       expect(effects).to eq(1)
       expect(sink.failures).to eq(1)
       events = reconnect
