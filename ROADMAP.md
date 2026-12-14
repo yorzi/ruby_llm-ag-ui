@@ -1,6 +1,6 @@
 # Roadmap after 1.0
 
-The current release is [1.0.2](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.0.2). 1.1.0 is an unreleased candidate pending maintainer approval. The gem and AG-UI have independent version numbers. The host owns the chat, history, tool permissions and business effects.
+The current release is [1.1.0](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.1.0). The gem and AG-UI have independent version numbers. The host owns the chat, history, tool permissions and business effects.
 
 See the [public contract](docs/_reference/public-api.md), [compatibility evidence](docs/_reference/compatibility.md), [upgrade guide](docs/_reference/upgrading.md) and [completed 1.0 plan](https://github.com/yorzi/ruby_llm-ag-ui/blob/v1.0.2/ROADMAP.md).
 
@@ -12,9 +12,9 @@ See the [public contract](docs/_reference/public-api.md), [compatibility evidenc
 - [x] Validate nested protocol fields, preserve file handles and normalize legacy attachments. Accept newer 1.x declarations with a warning and emit AG-UI 1.0 on both Ruby SDK versions tested.
 - [x] Pin the demo client to 1.0.5 with Zod 4.6.6. Cover overlapping calls, snapshot order, expiry, refused decisions and incomplete streams in the browser.
 
-[CI](https://github.com/yorzi/ruby_llm-ag-ui/actions/runs/49221265307), [publication](https://github.com/yorzi/ruby_llm-ag-ui/actions/runs/49221652079) and [documentation](https://github.com/yorzi/ruby_llm-ag-ui/actions/runs/49222046885) passed. The [published gem](https://rubygems.org/gems/ruby_llm-ag_ui/versions/1.0.2) was verified in a separate host. The remaining planned features target 1.1.0.
+[CI](https://github.com/yorzi/ruby_llm-ag-ui/actions/runs/49221265307), [publication](https://github.com/yorzi/ruby_llm-ag-ui/actions/runs/49221652079) and [documentation](https://github.com/yorzi/ruby_llm-ag-ui/actions/runs/49222046885) passed. The [published gem](https://rubygems.org/gems/ruby_llm-ag_ui/versions/1.0.2) was verified in a separate host.
 
-## 1.1.0 · Answer a tool's questions from another client
+## 1.1.0 · Answer a tool's questions from another client · Released 2026-12-14
 
 A support agent asks which item to replace, then asks for quantity and destination. A second browser can reopen the same question. The operator reviews the draft before a separate approval applies the order change. RubyLLM already offers a [Rails question view](https://github.com/crmne/ruby_llm/blob/v2.2.3/lib/generators/ruby_llm/chat_ui/templates/views/questions/_question.html.erb.tt). Focus on teams with an existing, independently built AG-UI frontend.
 

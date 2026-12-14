@@ -29,7 +29,7 @@ class Replacement < RubyLLM::Tool
 end
 ```
 
-Enable `emit_tool_questions` for the chat's runs. When the call pauses, read `responseSchema` on the interrupt. Send the choice as `resume[].payload` with the interrupt id and a fresh run id. The adapter still speaks AG-UI 1.0. See [Tool Questions]({% link _core_features/tool-questions.md %}) for typed fields, invalid replies and expiry.
+Enable `emit_tool_questions` for the chat's runs. When the call pauses, read `responseSchema` on the interrupt. Send the choice as `resume[].payload` with the interrupt id and a fresh run id. Pass a Hash of choices when a person needs labels. The adapter still speaks AG-UI 1.0. See [Tool Questions]({% link _core_features/tool-questions.md %}) for typed fields, invalid replies and expiry.
 
 ## Continue on Another Client
 

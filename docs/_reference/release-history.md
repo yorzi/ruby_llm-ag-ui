@@ -17,6 +17,7 @@ description: Review RubyLLM AG-UI releases, newest first, with highlights and up
 
 | Release | Date | Highlights |
 | --- | --- | --- |
+| [1.1.0](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.1.0) | 2026-12-14 | [Tool questions]({% link _getting_started/whats-new-in-1-1.md %}): opt-in choices and typed forms, answers from a second client, and approval kept separate. See [Upgrading]({% link _reference/upgrading.md %}). |
 | [1.0.2](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.0.2) | 2026-12-14 | HTTP refusals before streaming, consistent reconnect sequences, preserved application data, and stricter input validation. See [Upgrading]({% link _reference/upgrading.md %}). |
 | [1.0.1](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.0.1) | 2026-12-03 | RubyLLM 2.2.3 tool streaming and approval, Rails approval recovery after upgrade, and transport error classification. See [Upgrading]({% link _reference/upgrading.md %}). |
 | [1.0.0](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.0.0) | 2026-11-02 | [Stable integration contract]({% link _getting_started/whats-new-in-1-0.md %}): streamed tool calls fixed across provider protocols, Ruby 3.3 or newer, and a rehearsed upgrade from 0.4 |

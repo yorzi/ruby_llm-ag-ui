@@ -24,7 +24,7 @@ dependency does.
 | Component | Range | Evidence |
 |---|---|---|
 | Ruby | `>= 3.3` | Recorded 0.4 CI passes on 3.3.12 and 3.4.11; 4.0.9 passes locally, and CI now includes 4.0. Ruby 3.2 is no longer supported |
-| RubyLLM | `>= 2.1`, `< 3.0` | Local 1.0.2 checks cover 2.1.0, 2.1.1, and 2.2.3 on both Rails lines. |
+| RubyLLM | `>= 2.1`, `< 3.0` | Local 1.1.0 checks cover 2.1.0, 2.1.1, and 2.2.3 on both Rails lines, and 2.2.0 to 2.2.2 on Rails 8.1. Use 2.2.3 for [tool questions]({% link _core_features/tool-questions.md %}). |
 | `ag-ui-protocol` | `~> 0.2.0` | 0.2.0 |
 | JSON | `>= 2.0`, `< 3` | 2.21.2 passes both Rails lines; JSON 3 removes the `quirks_mode` option used by Rails 8.0 |
 | Rails (adapter only) | `railties`, `actionpack`, `activerecord` `>= 8.0` | Recorded 0.4 CI passes on 8.0.5.1 and 8.1.4 with Ruby 3.3/3.4; both pass locally on Ruby 4.0.9 |
@@ -34,6 +34,14 @@ The pure-Ruby core uses `ruby_llm` and `ag-ui-protocol`, plus the patched
 standard-library gems required by the gemspec. Rails,
 `ToolViews`, `OpenUI` and `OddlyDock` are not runtime dependencies, and the Rails
 adapter is only loaded when `Rails::Railtie` is already defined.
+
+## Local verification for 1.1.0
+
+On Ruby 3.3.5, the offline suite passes on Rails 8.0.5.2 and 8.1.4. Each Rails line reports 392 examples on RubyLLM 2.1.0 and 2.1.1, and 411 on 2.2.3. RubyLLM 2.2.0, 2.2.1, and 2.2.2 each report 410 on Rails 8.1.4. Those versions do not accept labelled choices in `Tool#ask`. Each run has zero failures and skips two opt-in provider checks. The [CI run](https://github.com/yorzi/ruby_llm-ag-ui/actions/runs/49246753835) for `27de2bb` passes all 30 jobs on Ruby 3.3, 3.4, and 4.0.
+
+The browser suite passes 29 workflows with `@ag-ui/client` 1.0.5 and validates 337 events against the schema. Two separate browser contexts answer the same question flow on the plain Ruby and Rails hosts. The order and its effect are synthetic.
+
+The installed gem passes both HTTP endpoints on each Rails line. In its temporary Rails host, two processes load the same persisted chat and race to answer one question. One answer is recorded and the other is refused. A question answered through RubyLLM directly leaves the thread usable. Upgrades from the published 1.0.0, 1.0.1, and 1.0.2 gems keep their records and approvals. No live provider run covers tool questions.
 
 ## Local verification for 1.0.2
 
@@ -70,6 +78,7 @@ With 2.2.3 the mapper expects key/value pairs while the tool-call collection yie
 | A Rails boot does not load Active Record through the gem | `spec/integration/core_load_spec.rb` requires the gem after the Active Record railtie in a subprocess |
 | One outcome per run, and the outcome matches what happened | run specs: success, interrupt, cancelled, sanitized failure, unsupported pause |
 | `requires_approval` → interrupt → resume executes the tool once | run specs drive a fake chat through the pause, approve, deny, replay and expiry cases |
+| A tool question records one valid answer and never approves its call | `spec/integration/tool_questions_spec.rb` runs a real RubyLLM chat through choices, forms, refusals and expiry. Store specs and `scripts/persisted_question_probe.rb` cover competing answers |
 | Identity is reserved, replayed and never re-executed | store specs (memory and ActiveRecord), run specs for conflict, reconnect and live-run refusal |
 | The Rails adapter serves a run and refuses invalid requests before committing | adapter specs with a controller double, and an end-to-end `spec/integration/rails_adapter_spec.rb` |
 | The installer resolves the documented command | `spec/ruby_llm/ag_ui/generators/install_generator_spec.rb` |
@@ -368,12 +377,12 @@ checks after download.
   recorded `@ag-ui/client` version have not been verified. Schema conformance
   does not establish that every UI renders the events correctly.
 - **Other live paths.** Only the recorded OpenRouter model's text and approval
-  workflow is verified live. Anthropic, Gemini, and OpenAI Responses streams are
+  workflow is verified live. Tool questions run against scripted chats only. Anthropic, Gemini, and OpenAI Responses streams are
   checked with intercepted HTTP only. Browser provider sessions, other
   providers, cancellation timing, timeouts, and network-loss recovery need
   separate evidence.
 - **Every RubyLLM patch release in the `>= 2.1, < 3.0` range.** The upper bound
-  is a dependency resolver bound; verified versions for 1.0.1 include 2.1.0, 2.1.1, and 2.2.3. Future
+  is a dependency resolver bound; verified versions for 1.1.0 are 2.1.0, 2.1.1, and 2.2.0 to 2.2.3. Future
   2.x releases need the same checks before a compatibility claim.
 - **Rails versions before 8.0.** The adapter uses `Rails.setup!` and an
   initializer, and its specs run on 8.0/8.1. It may work on 7.2 and it is not
