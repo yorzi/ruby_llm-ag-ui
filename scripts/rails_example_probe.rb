@@ -7,6 +7,14 @@ class ApplicationRecord < ActiveRecord::Base
   self.abstract_class = true
 end
 
+def check_questions(first, model, directory)
+  return unless Chat.method_defined?(:pending_questions)
+
+  require_relative 'persisted_question_probe'
+  chat = first.chats.create!(ag_ui_thread_id: 'questions', ruby_llm_model_id: model.id)
+  PersistedQuestionProbe.verify(chat, directory)
+end
+
 Dir.mktmpdir('ag-ui-rails-models-') do |directory|
   generator = Rails::Generators.find_by_namespace('ruby_llm:install')
   generator.start(['--skip-active-storage'], destination_root: directory, quiet: true)
@@ -32,5 +40,6 @@ Dir.mktmpdir('ag-ui-rails-models-') do |directory|
   abort 'RubyLLM message association missing' unless first_chat.messages.klass == Message
   require_relative 'persisted_approval_probe'
   PersistedApprovalProbe.verify(first_chat, second_chat)
+  check_questions(first, model, directory)
   puts 'RAILS_EXAMPLE_MODELS_PASS: generated RubyLLM tables, ordered example migrations, actor-scoped persisted chats'
 end
