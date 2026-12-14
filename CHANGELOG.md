@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Return non-streaming HTTP errors for conflicting runs and rejected resumes in Rails and the Rack example. Rack hosts can call `Run#prepare` before choosing a response status.
+- Save the complete event sequence with the terminal outcome, even when the client disconnects. Reconnect leaves the sequence and revision unchanged.
+- Preserve application keys, null members, array positions and booleans in the accepted input and tool progress. Explicit `false` in `state` or `forwardedProps` now differs from omission.
+- Validate nested protocol fields before streaming. Strip unknown additions with a warning, normalize legacy binary attachments and preserve provider file handles. Review [Upgrading](docs/_reference/upgrading.md) before retrying requests stored by earlier versions.
+- Serve newer 1.x and unrecognized string declarations with a warning and declare AG-UI 1.0 on every start and reconnect, including with the newer Ruby SDK initialization behavior.
+- Show refused decisions, expiry and incomplete streams in the offline example. Pin the client to 1.0.5 and its Zod peer to 4.6.6. Verify overlapping tool calls and message snapshot order.
+
 ## [1.0.1] - 2026-12-03
 
 ### Fixed

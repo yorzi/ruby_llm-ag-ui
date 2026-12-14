@@ -35,6 +35,12 @@ standard-library gems required by the gemspec. Rails,
 `ToolViews`, `OpenUI` and `OddlyDock` are not runtime dependencies, and the Rails
 adapter is only loaded when `Rails::Railtie` is already defined.
 
+## Check the 1.0.2 candidate
+
+The input suite checks 42 upstream cases against the frozen schema. It accepts 25 valid requests, converts or strips unsupported parts in three more with warnings, and rejects 14 malformed inputs. For each accepted case, it validates the decoded SSE start event and compares the echo to the normalized input.
+
+Run `bundle exec ruby scripts/check_package_host.rb --built --http` after building the candidate. This installs the artifact into a temporary host and tests both HTTP endpoints with Puma on loopback. It checks malformed input, changed retries, expired decisions, and the recorded outcome of a completed turn. The two-artifact upgrade check also exercises earlier records with explicit false values. See [Releasing]({% link _reference/releasing.md %}).
+
 ## RubyLLM 2.2.3 in 1.0.1
 
 On Ruby 3.3.5, the local 1.0.1 suite reports 322 examples on each of RubyLLM 2.1.0 and 2.1.1, and 323 on 2.2.3. Each run has zero failures and skips two opt-in provider checks. The pinned browser client passes 18 workflows against scripted chats, with all 242 received events schema-valid.
