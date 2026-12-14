@@ -60,6 +60,18 @@ module RubyLLM
         def to_h
           super.merge(protocol_version: @protocol_version)
         end
+
+        # Input#to_h already uses wire keys. Keep application JSON verbatim.
+        def as_json
+          input.is_a?(Hash) ? super.merge('input' => input) : super
+        end
+      end
+
+      # Progress redaction returns application JSON, including null members.
+      class ProgressEvent < ::AgUiProtocol::Core::Events::ActivitySnapshotEvent # :nodoc:
+        def as_json
+          super.merge('content' => content)
+        end
       end
 
       # RunFinishedEvent that accepts the cancelled outcome.

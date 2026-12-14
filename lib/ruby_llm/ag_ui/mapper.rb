@@ -112,7 +112,7 @@ module RubyLLM
         payload = { 'value' => progress.value, 'total' => progress.total, 'message' => progress.message }.compact
         return [] if payload.empty?
 
-        [::AgUiProtocol::Core::Events::ActivitySnapshotEvent.new(
+        [Protocol::ProgressEvent.new(
           message_id: "#{@run_id}:progress:#{tool_call.id}", activity_type: 'TOOL_PROGRESS',
           content: { 'toolCallId' => tool_call.id, 'progress' => redact(Redaction::TOOL_PROGRESS, payload) },
           replace: true
