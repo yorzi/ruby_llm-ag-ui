@@ -7,6 +7,7 @@ for (const name of ['backend', 'actor', 'scenario']) {
 }
 const settings = () => Object.fromEntries(['backend', 'actor', 'scenario'].map((n) => [n, byId(n).value]));
 let agent, threadId, interrupts = [], lastInput, busy = false, disconnected = false;
+let httpStatus, incomplete = false;
 const events = [];
 const status = (text) => { byId('status').textContent = text; };
 function render(messages) {
@@ -37,7 +38,7 @@ function subscriber(replay = false) {
 }
 function setBusy(value, live = false) {
   busy = value;
-  byId('run').disabled = value || interrupts.length > 0;
+  byId('run').disabled = value || incomplete || interrupts.length > 0;
   for (const id of ['reset', 'backend', 'actor', 'scenario', 'approve', 'deny']) byId(id).disabled = value;
   byId('reconnect').disabled = value || interrupts.length > 0 || !lastInput;
   for (const id of ['cancel', 'disconnect']) byId(id).disabled = !value || !live;
@@ -48,15 +49,18 @@ function createAgent(initialMessages = [], initialState = {}) {
     url: `${location.origin}/${backend === 'rails' ? 'agent' : 'core'}`,
     threadId, initialMessages, initialState,
     headers: { 'X-Demo-Actor': actor, 'X-Demo-Scenario': scenario },
-    fetch(url, init) {
+    async fetch(url, init) {
       lastInput = JSON.parse(init.body);
-      return fetch(url, init);
+      const response = await fetch(url, init);
+      httpStatus = response.status;
+      return response;
     },
   });
 }
 function reset() {
   threadId = crypto.randomUUID();
   agent = createAgent();
+  incomplete = false;
   interrupts = []; lastInput = undefined; events.length = 0;
   setBusy(false);
   render([]); status('idle');
@@ -64,21 +68,42 @@ function reset() {
   byId('reconnect').disabled = true;
   for (const name of ['events', 'tool', 'progress']) byId(name).textContent = '';
 }
-async function execute(resume) {
-  if (busy || (!resume && interrupts.length > 0)) return;
+async function stream(client, options, replay = false) {
+  const pending = interrupts;
+  const offset = events.length;
   disconnected = false;
-  if (resume) interrupts = [];
-  setBusy(true, true); status('running'); byId('approval').hidden = true;
+  httpStatus = undefined;
+  interrupts = [];
+  setBusy(true, !replay);
+  status(replay ? 'reconnecting' : 'running');
+  byId('approval').hidden = true;
   try {
-    if (!resume) agent.addMessage({ id: crypto.randomUUID(), role: 'user', content: byId('prompt').value });
-    await agent.runAgent({ runId: crypto.randomUUID(), ...(resume ? { resume } : {}) }, subscriber());
-    byId('reconnect').disabled = interrupts.length > 0;
-  } catch (error) {
-    if (!disconnected) status(`error: ${error.message}`);
+    await client.runAgent(options, subscriber(replay));
+  } catch {
+    // A transport failure can leave the original producer running.
   } finally {
+    const terminal = events.slice(offset).some((e) => e.type === 'RUN_FINISHED' || e.type === 'RUN_ERROR');
+    incomplete = !terminal;
     if (disconnected) status('disconnected');
+    else if (httpStatus >= 400) {
+      if (!replay && httpStatus < 500) {
+        interrupts = pending;
+        byId('approval').hidden = pending.length === 0;
+      }
+      status(`HTTP ${httpStatus}: request refused. Check the decision or start a new conversation.`);
+    } else if (!terminal) status('Stream incomplete. Reconnect or start a new conversation.');
     setBusy(false);
   }
+}
+async function execute(resume) {
+  if (busy || (!resume && (incomplete || interrupts.length > 0))) return;
+  if (resume && interrupts.some((item) => Date.parse(item.expiresAt) <= Date.now())) {
+    status('Decision expired. Start a new conversation.');
+    byId('approval').hidden = true;
+    return;
+  }
+  if (!resume) agent.addMessage({ id: crypto.randomUUID(), role: 'user', content: byId('prompt').value });
+  await stream(agent, { runId: crypto.randomUUID(), ...(resume ? { resume } : {}) });
 }
 byId('disconnect').onclick = () => { disconnected = true; agent.abortRun(); };
 byId('cancel').onclick = async () => {
@@ -99,14 +124,10 @@ byId('reset').onclick = reset;
 for (const name of ['backend', 'actor', 'scenario']) byId(name).onchange = reset;
 byId('reconnect').onclick = async () => {
   if (busy || !lastInput) return;
-  setBusy(true); status('reconnecting');
   const input = structuredClone(lastInput);
-  try {
-    const replay = createAgent(input.messages, input.state);
-    await replay.runAgent({ runId: input.runId, tools: input.tools, context: input.context,
-      forwardedProps: input.forwardedProps, resume: input.resume }, subscriber(true));
-  } catch (error) { status(`error: ${error.message}`); }
-  finally { setBusy(false); }
+  const replay = createAgent(input.messages, input.state);
+  await stream(replay, { runId: input.runId, tools: input.tools, context: input.context,
+    forwardedProps: input.forwardedProps, resume: input.resume }, true);
 };
 window.demo = { get messages() { return agent.messages; }, get events() { return events; }, get threadId() { return threadId; }, get input() { return lastInput; } };
 reset();

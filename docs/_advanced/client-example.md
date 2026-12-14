@@ -37,7 +37,7 @@ Choose **Plain Ruby** or **Rails + SQLite**, then run a turn. The official
 chat per fixture actor and thread, so approval resumes the original tool call
 and later turns use the same conversation.
 
-The development bundle pins `@ag-ui/client` 1.0.3 and overrides Zod to 4.6.6
+The development bundle pins `@ag-ui/client` 1.0.5 and its Zod peer to 4.6.6
 for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 The client and core schema code import `zod/v4`; browser workflows verify the
 override with the pinned client. Run `npm audit` alongside the browser checks.
@@ -67,13 +67,17 @@ Use **Reconnect completed run** after a successful turn. The client sends the
 original input and receives the recorded outcome and snapshot; no new model
 turn or text delta is produced.
 
+If the host refuses a decision, the client displays the HTTP status and keeps the pending controls for a corrected request. If the decision has expired, choose **New conversation**. The server also checks expiry. An empty or interrupted stream leaves the outcome unknown. Use **Reconnect completed run** to retry the same run ID, or start a new conversation. The client never automatically submits another decision.
+
 ## Check in a Browser
 
 ```sh
 bin/check-browser
 ```
 
-This runs Playwright with Chrome or its installed Chromium. On Linux, install
+The check first verifies that overlapping tool calls keep their starting order and that text deltas stay on the correct side of a message snapshot.
+
+It runs Playwright with Chrome or its installed Chromium. On Linux, install
 the browser first with `npx playwright install --with-deps chromium`. Set
 `CHROME_BIN` to select another local Chrome executable.
 

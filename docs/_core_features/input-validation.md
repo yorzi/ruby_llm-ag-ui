@@ -61,6 +61,10 @@ Pass `max_bytes:` to set a per-parse body limit. Configure `max_messages`, `max_
 
 The parser validates shape, not authority. Client-supplied tools are reported by `tool_names` and `client_tools?`, but they are never registered on the chat. The host chooses the model, tools, system prompt, chat history, and authenticated scope. Do not use `thread_id` or `run_id` as authorization by themselves.
 
+## Read a Provider File Handle
+
+When a user message contains an image, audio, video, or document part with a `file` source, read `part.source.value` for the opaque handle. The source also exposes `type`, `provider`, and `mime_type`. The adapter never opens the handle or fetches a URL. Pass the handle only to the provider and account that issued it. Use `input.to_h` for the complete accepted message.
+
 ## Next Steps
 
 * [Getting Started]({% link _getting_started/getting-started.md %}) - install and parse a request.
