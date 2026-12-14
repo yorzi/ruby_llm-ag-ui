@@ -26,6 +26,8 @@ Run `bundle install` after adding the gems. Version 1.0.2 supports RubyLLM 2.1.0
 
 If you store runs, check the [upgrade guide](https://rubyllm-ag-ui.wangyaodi.com/upgrading/) before retrying requests from earlier versions. The adapter now validates nested fields and distinguishes explicit `false` from omission.
 
+The 1.1.0 candidate adds opt-in [tool questions](docs/_core_features/tool-questions.md) on RubyLLM 2.2.3. Try the [offline order example](examples/client/README.md) from this checkout. The install command above targets the published gem.
+
 ## Stream a run
 
 Pass a chat authorized for the current actor, a shared run store, and an

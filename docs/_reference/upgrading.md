@@ -15,6 +15,10 @@ After reading this guide, you will know:
 * How to move between versioned releases.
 * Where to find changes that need code updates.
 
+## Move from 1.0.2 to 1.1.0
+
+Keep the existing initializer and run table. You can continue using RubyLLM 2.1 for approvals. For [tool questions]({% link _core_features/tool-questions.md %}), use RubyLLM 2.2.3, deploy readers that understand the new interrupt fields to every worker, then enable `emit_tool_questions`. Finish pending questions before rolling back. A custom store needs the [optional question operation]({% link _reference/public-api.md %}) only when you enable this feature.
+
 ## Move from 1.0.1 to 1.0.2
 
 The adapter preserves `false` in `state` and `forwardedProps`. Earlier versions stored the same digest for `false` and an omitted field. If you retry a previously stored run with an explicit `false`, expect HTTP 409. The adapter keeps the original record and does not repeat the turn. Check the recorded outcome before you decide whether to start new work.

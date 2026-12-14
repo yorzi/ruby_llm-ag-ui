@@ -1,6 +1,6 @@
 # Roadmap after 1.0
 
-The current release is [1.0.2](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.0.2). Work continues on 1.1.0. The gem and AG-UI have independent version numbers. The host owns the chat, history, tool permissions and business effects.
+The current release is [1.0.2](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.0.2). 1.1.0 is an unreleased candidate pending maintainer approval. The gem and AG-UI have independent version numbers. The host owns the chat, history, tool permissions and business effects.
 
 See the [public contract](docs/_reference/public-api.md), [compatibility evidence](docs/_reference/compatibility.md), [upgrade guide](docs/_reference/upgrading.md) and [completed 1.0 plan](https://github.com/yorzi/ruby_llm-ag-ui/blob/v1.0.2/ROADMAP.md).
 
@@ -18,14 +18,14 @@ See the [public contract](docs/_reference/public-api.md), [compatibility evidenc
 
 A support agent asks which item to replace, then asks for quantity and destination. A second browser can reopen the same question. The operator reviews the draft before a separate approval applies the order change. RubyLLM already offers a [Rails question view](https://github.com/crmne/ruby_llm/blob/v2.2.3/lib/generators/ruby_llm/chat_ui/templates/views/questions/_question.html.erb.tt). Focus on teams with an existing, independently built AG-UI frontend.
 
-- [ ] **Start with one choice.** Extend the maintained order demo. Turn a real RubyLLM 2.2 question into an [AG-UI 1.0 interrupt](https://docs.ag-ui.com/spec/1.0/basic/patterns/interrupt-resume) with `responseSchema`. Validate `ResumeEntry.payload` against the pending question on the server. An invalid answer leaves the question open. Keep the existing approval flow working on both RubyLLM lines.
-- [ ] **Add a second question and a typed form.** Associate each interrupt with the original RubyLLM question, tool call, authenticated scope, expiry and expected fields. One call can ask twice. Keep response metadata separate from the answer. Route by interrupt ID, including when answers arrive out of order. Explicitly distinguish answering, declining and approving.
-- [ ] **Recover across processes.** Reload a persisted Rails chat in a fresh worker and render the pending question in a new client. Support abandoning an expired question without approving it. Specify expiry and competition behavior for both stores and keep existing custom stores usable through an optional capability.
-- [ ] **Prove the business result.** Race two valid replies and retry the winner. The fixture must record one accepted answer and one authorized order change. A stale answer, denial or cancellation produces no change. [RubyLLM re-enters the tool](https://github.com/crmne/ruby_llm/blob/v2.2.3/lib/ruby_llm/tool.rb#L530-L546), so ask first and use a host idempotency key for the effect.
+- [x] **Choice.** Opt in to local RubyLLM 2.2 questions. The [order demo](examples/client/README.md) sends an [AG-UI 1.0 interrupt](https://docs.ag-ui.com/spec/1.0/basic/patterns/interrupt-resume) with `responseSchema`. A rejected answer leaves the question open.
+- [x] **Typed forms.** Collect quantity and destination on the same tool call. Bind answers to the scoped question and its fields. Validate a set of replies by interrupt id in any order. Keep metadata separate.
+- [x] **Recovery.** Reopen the form in a new client. Exercise competing Rails workers with an [installed-gem probe](scripts/persisted_question_probe.rb). Allow expired questions to be abandoned. Keep the store capability optional.
+- [x] **Order outcome.** Race two valid answers, retry the winner and apply a reviewed replacement once after separate approval. Cover stale answers, denial and cancellation in the [offline fixture](spec/integration/replacement_spec.rb). [RubyLLM re-enters the tool](https://github.com/crmne/ruby_llm/blob/v2.2.3/lib/ruby_llm/tool.rb#L530-L546), so the host asks first and owns the effect's idempotency key.
+
+See the [question guide](docs/_core_features/tool-questions.md). The host still authenticates the reader, restores its scoped chat and tools, exposes a read-only pending view and authorizes the change. The adapter handles reply validation and redemption. The browser uses a synthetic order in memory. The separate Rails probe reloads a real persisted chat.
 
 Borrow server-side validation and competing-answer tests from [Cloudflare Agents](https://github.com/ag-ui-protocol/ag-ui/releases/tag/release/2026-12-03) and the separation of host tools from client tools in [Strands](https://github.com/ag-ui-protocol/ag-ui/releases/tag/release/2026-12-08). Keep their adapter-specific answer formats separate. The [Vercel AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage) also separates interactive tool results from approval. [LangGraph interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) illustrate why the work before a pause needs to be repeatable.
-
-Verify a real Rails handoff, record how much custom resume code remains, and run the browser and installed-host checks before claiming support. If the host can use RubyLLM's built-in views and has no second client, reconsider the scope before building a form renderer.
 
 ## 1.2 · Review a shared draft
 

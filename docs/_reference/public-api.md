@@ -47,6 +47,8 @@ with upgrade steps.
 | `Redaction.default`, `.none` and a host callable | Transform tool output and opt-in progress; nil uses the default redactor. |
 | `Coverage` | Inspect produced and unsupported event types for the pinned schema. |
 
+Pass `emit_tool_questions: true` to `Run.new` to handle [Tool Questions]({% link _core_features/tool-questions.md %}). Use `Interrupt#question?` and `#response_schema` to distinguish input from approval. Keep `#question_id` on the server. The stored status `answered` means the user supplied input. Only `approved` approves a call.
+
 `ResumeEntry#payload` contains the answer. `ResumeEntry#metadata` returns the optional client context as immutable JSON or `nil` when omitted. Treat it as untrusted input and keep authorization in the host.
 
 `Mapper` is an advanced event projection API. Its documented methods accept
@@ -68,6 +70,8 @@ atomically. `save(record)` compares the observed revision and returns a new
 record with a higher revision. Retain the return value. A stale write raises
 `StaleRecordError`. A recovery never supersedes a terminal or newer outcome.
 Read [Worker Recovery]({% link _advanced/worker-recovery.md %}) before using it.
+
+Question support is optional. Implement `redeem_questions(source:, decisions:, now:)` or include `Store::QuestionRedemption` if your store implements atomic revision checks. Match the latest interrupted record in the same scope and thread. Record one complete set of `answered` or `cancelled` decisions by interrupt id with a single conditional write. Reject stale, incomplete and competing sets with `ResumeRejectedError`. Only cancellation remains valid after a question expires. Return the updated record from `save`. A failure after recording the decision can still require host recovery before the chat advances.
 
 Use `MemoryStore` within one process, or `Rails::ActiveRecordStore` with the
 shipped migration. The verified database is SQLite. Other databases require

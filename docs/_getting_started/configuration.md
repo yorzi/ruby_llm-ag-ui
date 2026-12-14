@@ -38,6 +38,7 @@ The global configuration supplies defaults. `Run.new` can override the store, lo
 | --- | --- | --- |
 | `run_store` | `nil` | Store run records and interrupts. A run needs a store, supplied here or to `Run.new`. |
 | `redact` | `Redaction.default` | Transform tool results before they reach the stream. |
+| `emit_tool_questions` | `false` | Publish supported [tool questions]({% link _core_features/tool-questions.md %}) from RubyLLM 2.2 and accept validated replies. |
 | `emit_tool_progress` | `false` | Publish tool progress as redacted activity snapshots. |
 | `logger` | `nil` | Receive host-side diagnostics without prompts or raw tool payloads. |
 | `protocol_version` | `"1.0"` | Fixed supported version reported by `RUN_STARTED`; setting another value raises `ConfigurationError`. |
@@ -45,7 +46,7 @@ The global configuration supplies defaults. `Run.new` can override the store, lo
 | `max_messages` | `500` | Maximum messages in one request. |
 | `max_tools` | `64` | Maximum tool definitions in one request. |
 | `max_context` | `64` | Maximum context entries in one request. |
-| `interrupt_ttl` | `900` seconds | How long an approval interrupt can be answered. |
+| `interrupt_ttl` | `900` seconds | How long an approval or question accepts a response. |
 | `clock` | `Time.now.utc` | Clock used to set interrupt expiry. |
 
 `Configuration#protocol_version=` accepts only `"1.0"`. Its value describes the

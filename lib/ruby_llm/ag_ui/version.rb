@@ -3,6 +3,6 @@
 module RubyLLM
   module AgUI
     # The version of the ruby_llm-ag_ui gem, as a string.
-    VERSION = '1.0.2'
+    VERSION = '1.1.0'
   end
 end
