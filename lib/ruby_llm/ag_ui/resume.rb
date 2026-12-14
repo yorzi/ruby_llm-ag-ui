@@ -21,7 +21,8 @@ module RubyLLM
 
       attr_reader :previous_call_ids
 
-      def initialize(input:, store:, scope:, chat:)
+      def initialize(input:, store:, scope:, chat:, questions: false)
+        @questions = questions == true && store.respond_to?(:redeem_questions) && chat.respond_to?(:pending_questions)
         @input = input
         @store = store
         @scope = scope
@@ -39,23 +40,41 @@ module RubyLLM
       # An existing identity is left to reservation and reconnect: an exact
       # retry reports its recorded outcome, never redeems the decision twice.
       def plan(now:)
-        existing = @store.find(scope: @scope, thread_id: @input.thread_id, run_id: @input.run_id)
-        return self if existing
+        return self if existing_run?
 
         source = interrupted_run
         @previous_call_ids = source.pending_interrupts.map(&:tool_call_id)
-        @plan = @input.resume.map { |entry| plan_entry(source, entry, now) }
+        if source.pending_interrupts.any?(&:question?)
+          raise ResumeRejectedError, 'question handling is disabled' unless @questions
+
+          @answers = QuestionAnswers.new(@chat, source, @input.resume).plan(now)
+        else
+          @plan = @input.resume.map { |entry| plan_entry(source, entry, now) }
+        end
         self
       end
 
       # Records each planned decision once and tells the chat about it, so the
       # next completion runs an approved tool or refuses a denied one.
       def apply(now:)
+        @answers&.apply(@store, now)
         @plan.each { |planned| redeem(planned, now: now) }
         self
       end
 
+      def interrupts(expiry)
+        prompts = ToolQuestion.pending(@chat) if @questions
+        return prompts.map { |prompt| prompt.interrupt(expiry) } if prompts&.any?
+
+        calls = ChatApprovals.pending(@chat, previous_ids: previous_call_ids)
+        ChatApprovals.interrupts(calls, expires_at: expiry)
+      end
+
       private
+
+      def existing_run?
+        @store.find(scope: @scope, thread_id: @input.thread_id, run_id: @input.run_id)
+      end
 
       # Only the most recent interrupted run on the thread is resumable.
       # Anything older is stale, and answering it would apply a decision to a

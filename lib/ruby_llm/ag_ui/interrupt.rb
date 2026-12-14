@@ -28,7 +28,10 @@ module RubyLLM
       # The actor abandoned the interrupt.
       CANCELLED = :cancelled
 
-      STATUSES = [PENDING, APPROVED, DENIED, CANCELLED].freeze
+      # A client supplied a value to Tool#ask.
+      ANSWERED = :answered
+
+      STATUSES = [PENDING, APPROVED, DENIED, CANCELLED, ANSWERED].freeze
 
       # The statuses that count as an answer.
       DECISIONS = [APPROVED, DENIED, CANCELLED].freeze
@@ -57,7 +60,13 @@ module RubyLLM
       # When the interrupt stops being answerable.
       attr_reader :expires_at
 
-      # :pending, :approved, :denied or :cancelled.
+      # The original RubyLLM question id, kept off the wire.
+      attr_reader :question_id
+
+      # The JSON Schema for a tool answer, or nil for an approval.
+      attr_reader :response_schema
+
+      # :pending, :approved, :denied, :answered or :cancelled.
       attr_reader :status
 
       # When the decision was recorded, or nil while pending.
@@ -68,7 +77,10 @@ module RubyLLM
 
       # rubocop:disable Metrics/ParameterLists -- one keyword per field the value object owns
       def initialize(id:, tool_call_id:, arguments_digest:, expires_at:, reason: REASON_TOOL_CALL,
-                     message: nil, status: PENDING, decided_at: nil, created_at: nil)
+                     message: nil, status: PENDING, decided_at: nil, created_at: nil,
+                     question_id: nil, response_schema: nil)
+        @question_id = Immutable.copy(question_id)
+        @response_schema = Immutable.copy(response_schema)
         @id = Immutable.copy(id)
         @tool_call_id = Immutable.copy(tool_call_id)
         @arguments_digest = Immutable.copy(arguments_digest)
@@ -83,10 +95,11 @@ module RubyLLM
 
       # Builds an interrupt with an unguessable id.
       def self.create(tool_call_id:, arguments_digest:, expires_at:, reason: REASON_TOOL_CALL, message: nil,
-                      created_at: nil)
+                      created_at: nil, question_id: nil, response_schema: nil)
         new(
           id: SecureRandom.uuid, tool_call_id: tool_call_id, arguments_digest: arguments_digest,
-          expires_at: expires_at, reason: reason, message: message, created_at: created_at
+          expires_at: expires_at, reason: reason, message: message, created_at: created_at,
+          question_id: question_id, response_schema: response_schema
         )
       end
       # rubocop:enable Metrics/ParameterLists
@@ -98,7 +111,12 @@ module RubyLLM
 
       # Whether a decision has been recorded.
       def decided?
-        DECISIONS.include?(status)
+        !pending?
+      end
+
+      # Whether this interrupt requests input from the user.
+      def question?
+        !question_id.nil?
       end
 
       # Whether the actor approved the call.
@@ -129,12 +147,13 @@ module RubyLLM
       # Returns a copy carrying +decision+. Refuses to overwrite an existing
       # decision: a second answer is a replay or a conflict, never a new grant.
       def decide(decision, now:)
-        raise ConfigurationError, "decision must be one of #{DECISIONS.join(', ')}" unless DECISIONS.include?(decision)
+        validate_decision!(decision)
         raise StreamError, "interrupt #{id} was already #{status}" if decided?
 
         self.class.new(
           id: id, tool_call_id: tool_call_id, arguments_digest: arguments_digest, expires_at: expires_at,
-          reason: reason, message: message, status: decision, decided_at: now, created_at: created_at
+          reason: reason, message: message, status: decision, decided_at: now, created_at: created_at,
+          question_id: question_id, response_schema: response_schema
         )
       end
 
@@ -146,6 +165,7 @@ module RubyLLM
           reason: reason,
           message: message,
           tool_call_id: tool_call_id,
+          response_schema: response_schema,
           expires_at: expires_at&.getutc&.iso8601
         )
       end
@@ -153,7 +173,7 @@ module RubyLLM
       # The interrupt as plain data, with camelCase keys. The arguments digest
       # and the caller-supplied ids stay out of it: they are host bookkeeping.
       def to_h
-        {
+        data = {
           'id' => id,
           'toolCallId' => tool_call_id,
           'reason' => reason,
@@ -162,6 +182,8 @@ module RubyLLM
           'status' => status.to_s,
           'decidedAt' => iso8601(decided_at)
         }
+        data['responseSchema'] = response_schema if question?
+        data
       end
 
       # The interrupt in the form a durable store keeps, which #to_h is not: a
@@ -169,10 +191,12 @@ module RubyLLM
       # resume answers the call it approved, and one that dropped the creation
       # time could not order two interrupts on a thread.
       def to_storage
-        to_h.merge(
+        data = to_h.merge(
           'argumentsDigest' => arguments_digest,
           'createdAt' => iso8601(created_at)
         )
+        data['questionId'] = question_id if question?
+        data
       end
 
       # Rebuilds an interrupt stored by #to_storage.
@@ -182,7 +206,8 @@ module RubyLLM
           arguments_digest: hash.fetch('argumentsDigest'), reason: hash.fetch('reason'),
           message: hash['message'], expires_at: parse_time(hash['expiresAt']),
           status: hash.fetch('status').to_sym, decided_at: parse_time(hash['decidedAt']),
-          created_at: parse_time(hash['createdAt'])
+          created_at: parse_time(hash['createdAt']), question_id: hash['questionId'],
+          response_schema: hash['responseSchema']
         )
       end
 
@@ -195,6 +220,11 @@ module RubyLLM
 
       def iso8601(time)
         time&.getutc&.iso8601
+      end
+
+      def validate_decision!(decision)
+        allowed = question? ? [ANSWERED, CANCELLED] : DECISIONS
+        raise ConfigurationError, "decision must be one of #{allowed.join(', ')}" unless allowed.include?(decision)
       end
 
       def assert_status!(value)

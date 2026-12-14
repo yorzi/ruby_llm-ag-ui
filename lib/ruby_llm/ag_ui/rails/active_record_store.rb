@@ -21,6 +21,8 @@ module RubyLLM
       #
       #     RubyLLM::AgUI.configure { |config| config.run_store = ActiveRecordStore.new }
       class ActiveRecordStore < Store::Base
+        include Store::QuestionRedemption
+
         # Claims (scope, thread_id, run_id) for +digest+.
         #
         # The unique index on the identity is the real guard: two workers that

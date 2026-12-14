@@ -57,6 +57,8 @@ The interrupt must still be pending and unexpired. The tool call id and argument
 
 ## Next Steps
 
+* [Tool Questions]({% link _core_features/tool-questions.md %}) - ask for input before requesting approval.
+
 * [Streaming Runs]({% link _core_features/streaming-runs.md %}) - follow the event and outcome sequence.
 * [Reconnects and Run Identity]({% link _core_features/reconnects.md %}) - understand stored run identity.
 * [Security and Deployment]({% link _advanced/security-and-deployment.md %}) - keep approval separate from authorization.
