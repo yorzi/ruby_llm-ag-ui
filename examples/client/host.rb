@@ -64,6 +64,8 @@ module AgUiDemo
       Application.call(env)
     rescue RubyLLM::AgUI::InputError => e
       [e.http_status, { 'content-type' => 'text/plain' }, [e.message]]
+    rescue RubyLLM::AgUI::StreamError => e
+      [409, { 'content-type' => 'text/plain' }, [e.message]]
     end
 
     private
@@ -84,7 +86,7 @@ module AgUiDemo
     def core_body(scope, input, scenario)
       chat = REGISTRY.checkout(scope, input, scenario)
       run = RubyLLM::AgUI::Run.new(chat: chat, input: input, scope: scope, state: { 'fixture' => true })
-      Body.new(run, chat)
+      Body.new(run.prepare, chat)
     rescue StandardError
       chat&.release
       raise

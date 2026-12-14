@@ -42,6 +42,13 @@ module RubyLLM
         @state = state.nil? ? @input.state : state
       end
 
+      # Reserve before a Rack host selects its HTTP status. Returns this run
+      # without calling the provider. Stream the same instance from the body.
+      def prepare
+        @mutex.synchronize { @prepared ||= claim }
+        self
+      end
+
       # Reserves the run and streams it to +to+, an IO-like stream. Returns the
       # run's record, which carries the status the run ended with.
       #
@@ -51,12 +58,14 @@ module RubyLLM
       # store. A reserved run that already ended is served as a reconnect — its
       # outcome and state snapshot — never as a second execution.
       def stream(to:)
-        resume.plan(now: @clock.call) if resume.needed?
-        reservation = reserve
-        @record = reservation.record
-        return execute(@record, to) if reservation.created?
+        reservation = @mutex.synchronize do
+          ready = @prepared
+          @prepared = nil
+          ready || claim
+        end
+        return execute(reservation.record, to) if reservation.created?
 
-        reconnect(@record, to)
+        reconnect(reservation.record, to)
       end
 
       private
@@ -69,6 +78,16 @@ module RubyLLM
         end
       end
 
+      def claim
+        resume.plan(now: @clock.call) if resume.needed?
+        reservation = reserve
+        @record = reservation.record
+        return reservation if reservation.created? || Reconnect.serves?(@record)
+
+        raise StreamError, "run #{@record.run_id} on thread #{@record.thread_id} is still #{@record.status}; " \
+                           'a live run cannot be joined by a second stream'
+      end
+
       # An identity that is already reserved is never executed a second time.
       # A run that ended is served as a reconnect: its outcome and state
       # snapshot, without replaying the deltas or running anything again.
@@ -77,11 +96,6 @@ module RubyLLM
       # join a live one without a relay the gem does not own, and pretending it
       # did would either hang or duplicate the work, so it fails closed.
       def reconnect(record, to)
-        unless Reconnect.serves?(record)
-          raise StreamError, "run #{record.run_id} on thread #{record.thread_id} is still #{record.status}; " \
-                             'a live run cannot be joined by a second stream'
-        end
-
         build_emitter(record, to).replay(Reconnect.new(record: record, input: @input).events)
       end
 
