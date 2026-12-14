@@ -96,4 +96,58 @@ RSpec.describe 'RubyLLM tool questions', if: RubyLLM::Chat.method_defined?(:pend
     ask_with { ask('Visit', url: 'https://example.org') }
     expect(turn('ask')).to include('code' => 'unsupported_run_state')
   end
+
+  def two_steps
+    results = answers
+    ask_with do
+      item = ask('Item?', choices: %w[cup plate])
+      details = ask('How many and where?') do
+        integer :quantity
+        string :ship_to
+        boolean :gift_wrap
+      end
+      results << [item, details]
+      'done'
+    end
+  end
+
+  it 'validates the next form on the same call with exact keys and JSON types' do
+    two_steps
+    first = turn('ask').dig('outcome', 'interrupts', 0)
+    choice = reply(first.fetch('id'), 'plate')
+    second = turn('next', choice).fetch('outcome').fetch('interrupts').first
+    expect(second['id']).not_to eq(first.fetch('id'))
+    expect(second['toolCallId']).to eq(first.fetch('toolCallId'))
+    schema = second.fetch('responseSchema')
+    expect(schema['properties'].keys).to contain_exactly('quantity', 'ship_to', 'gift_wrap')
+    value = { 'quantity' => 2, 'ship_to' => 'desk', 'gift_wrap' => false }
+    expect(JSONSchemer.schema(schema).valid?(value)).to be(true)
+    expect { turn('reply', choice) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    [value.except('ship_to'), value.merge('gift_wrap' => 0), value.merge('quantity' => '2'),
+     value.merge('extra' => true), value.merge('ship_to' => ' ')].each do |bad|
+      expect { turn('reply', reply(second['id'], bad)) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    end
+    expect(answers).to be_empty
+    turn('reply', reply(second['id'], value).merge('metadata' => { 'quantity' => 99 }))
+    expect(answers).to eq([['plate', { quantity: 2, ship_to: 'desk', gift_wrap: false }]])
+  end
+
+  it 'routes simultaneous replies by id in either order and validates all before applying any' do
+    results = answers
+    ask_with do |tool_call:|
+      item = ask("Item for #{tool_call.id}?", choices: %w[cup plate])
+      results << [tool_call.id, item]
+      'done'
+    end
+    original = chat.messages.last.tool_calls.values.first
+    other = RubyLLM::ToolCall.new(id: 'another', name: original.name, arguments: {})
+    chat.messages.last.tool_calls[other.id] = other
+    prompts = turn('ask').fetch('outcome').fetch('interrupts')
+    expect(prompts.size).to eq(2)
+    one, two = prompts.map { |prompt| prompt['id'] }
+    expect { turn('reply', reply(two, 'cup'), reply(one, 'x')) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    expect(source.pending_interrupts.size).to eq(2)
+    turn('reply', reply(two, 'cup'), reply(one, 'plate'))
+    expect(answers).to contain_exactly([prompts[1]['toolCallId'], 'cup'], [prompts[0]['toolCallId'], 'plate'])
+  end
 end

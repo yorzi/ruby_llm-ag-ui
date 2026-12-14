@@ -28,7 +28,7 @@ module RubyLLM
       end
 
       def validate!(value)
-        raise ResumeRejectedError unless schema.fetch('enum').include?(value)
+        raise ResumeRejectedError, 'invalid question response' unless valid?(value)
 
         # RubyLLM validates without recording the response.
         @question.response_to(value, {})
@@ -39,11 +39,47 @@ module RubyLLM
       private
 
       def schema
-        field = @question.fields.first
-        raise UnsupportedRunStateError unless @question.key.to_s.start_with?('ask_')
-        raise UnsupportedRunStateError unless @question.fields.one? && field.name.to_s == 'answer' && field.choices
+        fields = @question.fields
+        raise UnsupportedRunStateError if fields.empty? || !@question.key.to_s.start_with?('ask_')
+        return property(fields.first) if fields.one? && fields.first.name == :answer
 
-        { 'type' => 'string', 'enum' => field.choices }
+        form(fields)
+      end
+
+      def form(fields)
+        { 'type' => 'object', 'additionalProperties' => false,
+          'required' => fields.select(&:required?).map { |field| field.name.to_s },
+          'properties' => fields.to_h { |field| [field.name.to_s, property(field)] } }
+      end
+
+      def property(field)
+        raise UnsupportedRunStateError unless %w[string integer number boolean].include?(field.type)
+
+        { 'type' => field.type, 'enum' => field.choices }.compact
+      end
+
+      def valid?(value)
+        expected = schema
+        return scalar?(expected, value) unless expected['type'] == 'object'
+        return false unless value.is_a?(Hash) && (expected.fetch('required') - value.keys).empty?
+
+        fields = expected.fetch('properties')
+        value.all? { |key, answer| fields.key?(key) && scalar?(fields[key], answer) }
+      end
+
+      def scalar?(expected, value)
+        return false if expected['enum'] && !expected['enum'].include?(value)
+
+        typed?(expected.fetch('type'), value)
+      end
+
+      def typed?(type, value)
+        case type
+        when 'string' then value.is_a?(String)
+        when 'integer' then value.is_a?(Integer)
+        when 'number' then value.is_a?(Numeric) && value.finite?
+        when 'boolean' then [true, false].include?(value)
+        end
       end
     end
   end

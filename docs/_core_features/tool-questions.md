@@ -55,6 +55,23 @@ The adapter checks the stored question, tool call, argument digest and expiry ag
 
 RubyLLM re-enters the tool as it continues. Ask before doing work with side effects. Use a separate [approval]({% link _core_features/approval-and-resume.md %}) for a change that needs authorization. URL prompts and unsupported pauses end with `unsupported_run_state`.
 
+## Ask Again on the Same Call
+
+```ruby
+details = ask("How many and where?") do
+  integer :quantity
+  string :ship_to
+  boolean :gift_wrap
+end
+return "Declined" unless details
+```
+
+Place the second question after the item check in `execute`. The next interrupt has a fresh id and the same `toolCallId`. Send an object such as `{"quantity":2,"ship_to":"desk","gift_wrap":false}` as the payload. Keep client metadata beside the payload. RubyLLM returns the field names as symbols to the tool.
+
+The adapter supports string, integer, number and boolean fields, including choices. A single field named `answer` takes a scalar. Otherwise send the named fields as an object. Follow the exact keys, required fields and JSON types in `responseSchema`. RubyLLM also checks blank values and choices. Validate business rules such as delivery limits in your tool.
+
+If several calls ask questions together, send one resume entry for each pending question in a single run. Entries can arrive in any order. The server matches ids and validates the entire set before recording any answer. Submit a separate approval only when the server requests it.
+
 ## Choose a Store
 
 Both built-in stores implement the optional `redeem_questions(source:, decisions:, now:)` operation. It records decisions by interrupt id against a single revision of the latest interrupted run. Only the winner may continue the chat. A custom store with atomic revision checks in `save` can include `RubyLLM::AgUI::Store::QuestionRedemption`. Existing stores can omit it and keep serving approvals.
