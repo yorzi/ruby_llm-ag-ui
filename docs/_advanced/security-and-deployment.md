@@ -31,7 +31,7 @@ responsibility.
 |---|---|---|
 | `messages`, `state`, `tools`, `context`, `forwardedProps` | **No** | Arbitrary JSON from the client. Accepted as data only. |
 | `threadId`, `runId`, `parentRunId`, `resume` | **No** | They name things; they never select a record or grant a right. |
-| `protocolVersion` | **No** | Reported and compared; an unknown version is refused, not honored. |
+| `protocolVersion` | **No** | The adapter serves 1.0 and rejects declarations from an unsupported major line. |
 | The `scope` string | **Yes, because the host built it** | It must come from authenticated identity. The gem rejects a non-String or empty scope. |
 | The `chat` object | **Yes** | The host constructed it, with the host's tools and model. |
 | Tool output | **No** | A tool reads databases, APIs and files. Its payload can hold secrets and personal data. |

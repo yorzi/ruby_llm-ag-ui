@@ -35,6 +35,10 @@ puts [input.thread_id, input.run_id].join('/')
 
 `Input.parse` accepts a JSON string, a Hash, or a readable stream. The result is immutable. It exposes the accepted values, a canonical digest, and any non-fatal warnings.
 
+## Protocol Versions
+
+If a client declares `1.1`, `1.10`, or a string the adapter cannot interpret, you get a warning in `input.warnings`. You can still run the request. Each `RUN_STARTED` declares the producer version `1.0`, including on reconnect. The accepted input retains the client's declaration. A missing declaration is valid. A non-string value or an unsupported major version such as `2.0` fails before streaming.
+
 ## Unknown Members and Limits
 
 By default, top-level members outside the pinned schema are stripped and recorded in `warnings`. Set `strict: true` to reject them. The parser also bounds the request body, nesting depth, and counts for messages, tools, and context.

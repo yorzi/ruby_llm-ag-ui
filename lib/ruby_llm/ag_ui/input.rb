@@ -63,7 +63,7 @@ module RubyLLM
       # The canonical digest of the accepted input, for run identity.
       attr_reader :digest
 
-      # Non-fatal observations made while parsing (unknown members stripped).
+      # Non-fatal observations about unknown members and version negotiation.
       attr_reader :warnings
 
       def self.parse(raw, max_bytes: nil, strict: false, logger: nil)
@@ -197,15 +197,19 @@ module RubyLLM
         end
 
         def warn_unknown(key)
-          @warnings << "stripped unknown RunAgentInput member #{key.inspect}"
-          @logger&.warn("[ruby_llm_ag_ui] stripped unknown RunAgentInput member #{key.inspect}")
+          warn_input("stripped unknown RunAgentInput member #{key.inspect}")
+        end
+
+        def warn_input(message)
+          @warnings << message
+          @logger&.warn("[ruby_llm_ag_ui] #{message}")
         end
 
         def validate_common(document)
           document['threadId'] = identifier!(document['threadId'], 'threadId')
           document['runId'] = identifier!(document['runId'], 'runId')
           document['parentRunId'] = identifier!(document['parentRunId'], 'parentRunId') if document.key?('parentRunId')
-          validate_protocol_version(document['protocolVersion'])
+          validate_protocol_version(document['protocolVersion']) if document.key?('protocolVersion')
           document['messages'] = array!(document['messages'], 'messages', required: true)
           validate_messages_count(document['messages'])
           document['tools'] = array!(document['tools'], 'tools', max: RubyLLM::AgUI.config.max_tools)
@@ -216,12 +220,15 @@ module RubyLLM
         end
 
         def validate_protocol_version(value)
-          return if value.nil?
-          return if value.is_a?(String) && SUPPORTED_PROTOCOL_VERSIONS.include?(value)
+          raise InvalidInputError, 'protocolVersion must be a string.' unless value.is_a?(String)
+          return if SUPPORTED_PROTOCOL_VERSIONS.include?(value)
 
-          raise UnsupportedProtocolVersionError,
-                "Unsupported protocolVersion #{value.inspect}. " \
-                "This producer speaks #{SUPPORTED_PROTOCOL_VERSIONS.join(', ')}."
+          version = /\A(\d+)\.\d+\z/.match(value)
+          if version && version[1].to_i != Protocol::PROTOCOL_VERSION.to_i
+            raise UnsupportedProtocolVersionError, "Unsupported protocolVersion. Expected #{Protocol::PROTOCOL_VERSION}."
+          end
+
+          warn_input("Unrecognized protocolVersion. Serving AG-UI #{Protocol::PROTOCOL_VERSION}.")
         end
 
         def validate_messages_count(messages)
