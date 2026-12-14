@@ -300,7 +300,8 @@ module RubyLLM
           ResumeEntry.new(
             interrupt_id: identifier!(hash['interruptId'], 'resume[].interruptId'),
             status: status,
-            payload: hash['payload']
+            payload: hash['payload'],
+            metadata: hash['metadata']
           )
         end
       end
