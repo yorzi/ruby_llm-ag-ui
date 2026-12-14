@@ -64,6 +64,7 @@ module RubyLLM
         end
 
         string!(content, "messages[#{index}].content") if content.is_a?(String)
+        content = content.map { |part| FileSource.build_part(part) } if content.is_a?(Array)
         ::AgUiProtocol::Core::Types::UserMessage.new(
           id: id, content: content, name: optional_string(hash['name'], "messages[#{index}].name")
         )
