@@ -68,17 +68,19 @@ jobs:
         with:
           ruby-version: '3.3'
           bundler-cache: true
-      - name: Build the gem
-        run: bundle exec ruby scripts/check_package_host.rb
+      - name: Exercise the installed gem over loopback HTTP
+        run: bundle exec ruby scripts/check_package_host.rb --http
       - name: Check dependency advisories
         run: bundle exec bundle-audit check --update
-      - name: Verify upgrade from the published 1.0.0 artifact
+      - name: Verify upgrades from the published 1.0.0 and 1.0.1 artifacts
         run: |
           bundle exec rake build
           mkdir -p tmp/upgrade-baseline
           gem install ruby_llm --version 2.1.1 --no-document --install-dir "$(bundle exec ruby -e 'print Gem.dir')"
-          (cd tmp/upgrade-baseline && gem fetch ruby_llm-ag_ui --version 1.0.0)
-          bundle exec ruby bin/verify-upgrade tmp/upgrade-baseline/ruby_llm-ag_ui-1.0.0.gem
+          for version in 1.0.0 1.0.1; do
+            (cd tmp/upgrade-baseline && gem fetch ruby_llm-ag_ui --version "$version")
+            bundle exec ruby bin/verify-upgrade "tmp/upgrade-baseline/ruby_llm-ag_ui-$version.gem"
+          done
 
   browser:
     runs-on: ubuntu-latest
