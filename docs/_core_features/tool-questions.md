@@ -12,7 +12,7 @@ description: "Present a RubyLLM tool question to your client and validate the an
 
 After reading this guide, you will know:
 
-* How to let a tool ask the operator for a choice.
+* How to let a tool ask the operator for a choice, with labels.
 * How to send a reply and correct invalid input.
 * How to keep tool approval separate.
 
@@ -55,6 +55,24 @@ The adapter checks the stored question, tool call, argument digest and expiry ag
 
 RubyLLM re-enters the tool as it continues. Ask before doing work with side effects. Use a separate [approval]({% link _core_features/approval-and-resume.md %}) for a change that needs authorization. URL prompts and unsupported pauses end with `unsupported_run_state`.
 
+## Label the Choices
+
+```ruby
+card = ask("Which card?", choices: { "17" => "River bank", "42" => "Money bank" })
+```
+
+Pass a Hash on RubyLLM 2.2.3 when the value means little to a person. `responseSchema` keeps the values in `enum` and adds the labels in `oneOf`.
+
+```json
+{
+  "type": "string",
+  "enum": ["17", "42"],
+  "oneOf": [{"const": "17", "title": "River bank"}, {"const": "42", "title": "Money bank"}]
+}
+```
+
+Show the `title` and send the `const` as the payload. Plain choices have no `oneOf`.
+
 ## Ask Again on the Same Call
 
 ```ruby
@@ -68,7 +86,9 @@ return "Declined" unless details
 
 Place the second question after the item check in `execute`. The next interrupt has a fresh id and the same `toolCallId`. Send an object such as `{"quantity":2,"ship_to":"desk","gift_wrap":false}` as the payload. Keep client metadata beside the payload. RubyLLM returns the field names as symbols to the tool.
 
-The adapter supports string, integer, number and boolean fields, including choices. A single field named `answer` takes a scalar. Otherwise send the named fields as an object. Follow the exact keys, required fields and JSON types in `responseSchema`. RubyLLM also checks blank values and choices. Validate business rules such as delivery limits in your tool.
+The adapter supports string, integer, number and boolean fields, including choices. A single field named `answer` takes a scalar. Otherwise send the named fields as an object. Follow the exact keys, required fields and JSON types in `responseSchema`. RubyLLM also checks blank values and choices.
+
+`responseSchema` includes each field's title, description and default. It leaves out limits such as `minimum` and `max_length`, and neither the adapter nor RubyLLM enforces them. Validate those limits and your business rules in the tool.
 
 If several calls ask questions together, send one resume entry for each pending question in a single run. Entries can arrive in any order. The server matches ids and validates the entire set before recording any answer. Submit a separate approval only when the server requests it.
 

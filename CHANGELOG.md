@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Opt in to RubyLLM 2.2 tool questions with `emit_tool_questions`. Return AG-UI 1.0 interrupts with a response schema, validate choices and typed forms, and keep answers separate from tool approvals.
+- Opt in to RubyLLM 2.2 tool questions with `emit_tool_questions`. Return AG-UI 1.0 interrupts with a response schema that carries choice labels and field descriptions, validate choices and typed forms, and keep answers separate from tool approvals.
 - Read optional response context with `ResumeEntry#metadata`. The adapter passes only the payload to RubyLLM.
 - Reopen a pending question from another client, decline an expired question and record a competing set of replies once in memory or Active Record. A question settled through RubyLLM instead leaves the thread usable. Custom stores can opt in through `Store::QuestionRedemption`.
 - Try an offline replacement order with two questions and a separate approval in the [client demo](examples/client/README.md).

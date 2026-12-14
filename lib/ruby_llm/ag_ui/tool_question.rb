@@ -61,7 +61,17 @@ module RubyLLM
       def property(field)
         raise UnsupportedRunStateError unless %w[string integer number boolean].include?(field.type)
 
-        { 'type' => field.type, 'enum' => field.choices }.compact
+        { 'type' => field.type, 'title' => field.title, 'description' => field.description,
+          'default' => field.default, 'enum' => field.choices, 'oneOf' => labels(field) }.compact
+      end
+
+      # The labels of a Hash of choices, which RubyLLM keeps from 2.2.3. The
+      # enum stays beside them for clients that read only the values.
+      def labels(field)
+        titles = field.choice_titles if field.respond_to?(:choice_titles)
+        return unless titles&.any? { |value, title| value != title }
+
+        titles.map { |value, title| { 'const' => value, 'title' => title } }
       end
 
       def valid?(value)

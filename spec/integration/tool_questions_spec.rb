@@ -215,6 +215,35 @@ RSpec.describe 'RubyLLM tool questions', if: RubyLLM::Chat.method_defined?(:pend
     expect(answers).to be_empty
   end
 
+  # Tool#ask takes a Hash of choices from 2.2.3.
+  labels = Gem::Version.new(RubyLLM::VERSION) >= Gem::Version.new('2.2.3')
+  it 'publishes the labels a person needs to choose and keeps the values as the answer', if: labels do
+    results = answers
+    ask_with { results << ask('Which card?', choices: { '17' => 'River bank', '42' => 'Money bank' }) }
+    prompt = turn('ask').dig('outcome', 'interrupts', 0)
+    expect(prompt['responseSchema']).to eq(
+      'type' => 'string', 'enum' => %w[17 42],
+      'oneOf' => [{ 'const' => '17', 'title' => 'River bank' }, { 'const' => '42', 'title' => 'Money bank' }]
+    )
+    expect(JSONSchemer.schema(prompt['responseSchema']).valid?('42')).to be(true)
+    expect { turn('reply', reply(prompt['id'], 'Money bank')) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    turn('reply', reply(prompt['id'], '42'))
+    expect(answers).to eq(['42'])
+  end
+
+  it 'publishes field descriptions' do
+    ask_with do
+      ask('Who is flying?') do
+        string :name, description: 'As on the passport'
+        integer :age, required: false
+      end
+    end
+    schema = turn('ask').dig('outcome', 'interrupts', 0, 'responseSchema')
+    expect(schema['properties']).to eq(
+      'name' => { 'type' => 'string', 'description' => 'As on the passport' }, 'age' => { 'type' => 'integer' }
+    )
+  end
+
   it 'checks the stored question identity and arguments against the reloaded chat' do
     choose
     id = turn('ask').dig('outcome', 'interrupts', 0, 'id')
