@@ -46,6 +46,10 @@ the Ruby gem.
 
 ## Try the Interactions
 
+With RubyLLM 2.2.3, choose **Replace an item**. Pick an item and click **Continue**. Open **Open in another client** to restore the quantity and destination fields. Submit the form, check the draft and approve or deny it. Decline a question to leave the order untouched, even after the question expires.
+
+The demo scripts the assistant calls and runs real local [tool questions]({% link _core_features/tool-questions.md %}). It keeps the chat and the order in memory. The fixture actor in the link selects sample data only. Authenticate every request in your application. For a handoff across workers, persist the chat and the run store, and register the tools again after reload.
+
 The tool scenario pauses for approval. Approve it to run a synthetic order
 cancellation once, or deny it to leave the order unchanged. Tool results stay
 redacted by default. Approved tools also publish synthetic progress counts;

@@ -17,6 +17,47 @@ function render(messages) {
     return item;
   }));
 }
+function showPending(pending, draft) {
+  const first = pending[0];
+  const question = first?.reason === 'input_required';
+  byId('question').hidden = !question;
+  byId('approval').hidden = first?.reason !== 'tool_call_confirmation';
+  byId('handoff').hidden = !first || settings().scenario !== 'replacement';
+  byId('open').href = '?' + new URLSearchParams({ ...settings(), thread: threadId });
+  byId('review').textContent = draft
+    ? `Replace order 42 · ${draft.quantity} × ${draft.item} to ${draft.destination}`
+    : 'A tool needs your decision.';
+  if (!question) return;
+  byId('questionText').textContent = first.message;
+  const choices = first.responseSchema.enum;
+  byId('choice').hidden = !choices;
+  byId('details').hidden = Boolean(choices);
+  byId('destination').disabled = byId('quantity').disabled = Boolean(choices);
+  byId('item').replaceChildren(...(choices || []).map((item) => new Option(item, item)));
+}
+
+async function reopen(expectedId) {
+  setBusy(true);
+  try {
+    const response = await fetch('/pending?' + new URLSearchParams({ thread: threadId }), {
+      headers: { 'X-Demo-Actor': settings().actor },
+    });
+    const data = await response.json();
+    const first = data.interrupts[0];
+    if (!first || (expectedId && first.id !== expectedId)) throw new Error();
+    if (first.reason === 'tool_call_confirmation' && !data.draft) throw new Error();
+    interrupts = data.interrupts;
+    showPending(interrupts, data.draft);
+    status('interrupt');
+  } catch {
+    incomplete = true;
+    showPending([]);
+    status('No pending request available. Start a new conversation.');
+  } finally {
+    setBusy(false);
+  }
+}
+
 function subscriber(replay = false) {
   return {
     onEvent({ event }) {
@@ -27,7 +68,7 @@ function subscriber(replay = false) {
     onRunFinishedEvent({ outcome, interrupts: pending = [] }) {
       interrupts = pending;
       status(replay ? `reconnected: ${outcome}` : outcome);
-      byId('approval').hidden = pending.length === 0;
+      if (settings().scenario !== 'replacement') showPending(pending);
     },
     onRunErrorEvent({ event }) { status(`error: ${event.code}`); },
     onToolCallResultEvent({ event }) { byId('tool').textContent = `Tool result: ${event.content}`; },
@@ -39,7 +80,7 @@ function subscriber(replay = false) {
 function setBusy(value, live = false) {
   busy = value;
   byId('run').disabled = value || incomplete || interrupts.length > 0;
-  for (const id of ['reset', 'backend', 'actor', 'scenario', 'approve', 'deny']) byId(id).disabled = value;
+  for (const id of ['reset', 'backend', 'actor', 'scenario', 'approve', 'deny', 'answer', 'decline']) byId(id).disabled = value;
   byId('reconnect').disabled = value || interrupts.length > 0 || !lastInput;
   for (const id of ['cancel', 'disconnect']) byId(id).disabled = !value || !live;
 }
@@ -64,7 +105,9 @@ function reset() {
   interrupts = []; lastInput = undefined; events.length = 0;
   setBusy(false);
   render([]); status('idle');
-  byId('approval').hidden = true;
+  showPending([]);
+  byId('question').reset();
+  byId('prompt').value = settings().scenario === 'replacement' ? 'Replace an item in order 42.' : 'Cancel order 42.';
   byId('reconnect').disabled = true;
   for (const name of ['events', 'tool', 'progress']) byId(name).textContent = '';
 }
@@ -76,7 +119,7 @@ async function stream(client, options, replay = false) {
   interrupts = [];
   setBusy(true, !replay);
   status(replay ? 'reconnecting' : 'running');
-  byId('approval').hidden = true;
+  showPending([]);
   try {
     await client.runAgent(options, subscriber(replay));
   } catch {
@@ -88,16 +131,25 @@ async function stream(client, options, replay = false) {
     else if (httpStatus >= 400) {
       if (!replay && httpStatus < 500) {
         interrupts = pending;
-        byId('approval').hidden = pending.length === 0;
+        showPending(pending);
       }
       status(`HTTP ${httpStatus}: request refused. Check the decision or start a new conversation.`);
     } else if (!terminal) status('Stream incomplete. Reconnect or start a new conversation.');
+    if (settings().scenario === 'replacement' && interrupts.length) {
+      if (interrupts[0].reason === 'input_required') showPending(interrupts);
+      else await reopen(interrupts[0].id);
+    }
     setBusy(false);
   }
 }
 async function execute(resume) {
   if (busy || (!resume && (incomplete || interrupts.length > 0))) return;
   if (resume && interrupts.some((item) => Date.parse(item.expiresAt) <= Date.now())) {
+    if (interrupts[0].reason === 'input_required') {
+      if (resume[0].status === 'cancelled') return stream(agent, { runId: crypto.randomUUID(), resume });
+      status('Question expired. Decline to abandon it.');
+      return;
+    }
     status('Decision expired. Start a new conversation.');
     byId('approval').hidden = true;
     return;
@@ -118,6 +170,13 @@ byId('cancel').onclick = async () => {
   } catch (error) { if (busy) status(`cancel failed: ${error.message}`); }
 };
 byId('turn').addEventListener('submit', (event) => { event.preventDefault(); execute(); });
+byId('question').onsubmit = (event) => {
+  event.preventDefault();
+  const payload = byId('details').hidden ? byId('item').value :
+    { quantity: byId('quantity').valueAsNumber, destination: byId('destination').value };
+  execute([{ interruptId: interrupts[0].id, status: 'resolved', payload }]);
+};
+byId('decline').onclick = () => execute([{ interruptId: interrupts[0].id, status: 'cancelled' }]);
 byId('approve').onclick = () => execute(interrupts.map((i) => ({ interruptId: i.id, status: 'resolved' })));
 byId('deny').onclick = () => execute(interrupts.map((i) => ({ interruptId: i.id, status: 'cancelled' })));
 byId('reset').onclick = reset;
@@ -131,3 +190,8 @@ byId('reconnect').onclick = async () => {
 };
 window.demo = { get messages() { return agent.messages; }, get events() { return events; }, get threadId() { return threadId; }, get input() { return lastInput; } };
 reset();
+if (settings().scenario === 'replacement' && query.get('thread')) {
+  threadId = query.get('thread');
+  agent = createAgent();
+  reopen();
+}
