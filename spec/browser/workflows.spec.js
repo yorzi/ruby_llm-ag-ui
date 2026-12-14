@@ -17,6 +17,25 @@ async function stats(page, request) {
   const thread = await page.evaluate(() => window.demo.threadId);
   return (await request.get(`/stats?thread=${thread}`, { headers: { 'X-Demo-Actor': 'alice' } })).json();
 }
+test('plain Ruby rejects changed input before returning a streaming body', async ({ page, request }) => {
+  const headers = { 'X-Demo-Actor': 'alice', 'X-Demo-Scenario': 'text', Accept: 'text/event-stream' };
+  await page.goto('/?backend=core&scenario=text');
+  await page.getByRole('button', { name: 'Run turn', exact: true }).click();
+  await expect(page.locator('#status')).toHaveText('success');
+  const data = await page.evaluate(() => window.demo.input);
+  const post = (overrides = {}) => request.post('/core', { headers, data: { ...data, ...overrides } });
+  for (const extra of [{ state: { page: 2 } },
+    { runId: 'answer', resume: [{ interruptId: 'unknown', status: 'cancelled' }] }]) {
+    const refusal = await post(extra);
+    expect(refusal.status()).toBe(409);
+    expect(refusal.headers()['content-type']).toContain('text/plain');
+    expect(await refusal.text()).not.toContain('data: ');
+  }
+  expect(await (await post()).text()).toContain('STATE_SNAPSHOT');
+  const result = await request.get('/stats?thread=' + data.threadId, { headers });
+  expect(await result.json()).toMatchObject({ turns: 1, effects: 0 });
+});
+
 for (const backend of ['core', 'rails']) {
   test(`${backend}: real client streams two turns and reconnects without duplicate text`, async ({ page, request }) => {
     await page.goto(`/?backend=${backend}&scenario=text`);

@@ -26,6 +26,19 @@ bundle exec rake example
 
 In an application, parse the request first, then pass the host-selected chat, parsed input, authenticated scope, and run store to `RubyLLM::AgUI::Run`. Call `stream(to:)` with an IO-like stream. The host builds the chat and authorizes access to the thread; the gem reserves the run identity before provider work.
 
+## Choose a Rack Status Before Streaming
+
+Call `prepare` before returning a streaming response from a Rack application. A changed input under an existing run ID or a rejected resume raises `InputError` with HTTP status 409. An active duplicate raises `StreamError`. Map it to 409 before returning a body.
+
+```ruby
+run = RubyLLM::AgUI::Run.new(chat: chat, input: input, scope: scope, store: store)
+run.prepare
+# In your Rack body's each method, use the same run.
+run.stream(to: writer)
+```
+
+Preparation reserves the identity without calling the provider. Only prepare a run you intend to stream. If a worker disappears between those steps, follow [Worker Recovery]({% link _advanced/worker-recovery.md %}). You can still call `stream` directly when your host can choose the status up to the first write.
+
 ## Event Order
 
 The mapper turns RubyLLM callbacks into AG-UI events. The emitter assigns each event a sequence, persists run state, closes open text or tool events, and writes one JSON event per `data:` line through the SSE writer.

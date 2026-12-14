@@ -38,6 +38,22 @@ RSpec.describe RubyLLM::AgUI::Run do
     ).stream(to: sse)
   end
 
+  describe '#prepare' do
+    it 'reserves once before Rack selects a status, leaving execution to the body' do
+      calls = []
+      chat = FakeChat.new { calls << :run }
+      run = described_class.new(chat: chat, input: input, scope: scope, store: store)
+      expect(run.prepare.prepare).to equal(run)
+      expect(run.record.status).to eq(:reserved)
+      expect(calls).to be_empty
+      duplicate = described_class.new(chat: chat, input: input, scope: scope, store: store)
+      expect { duplicate.prepare }.to raise_error(RubyLLM::AgUI::StreamError)
+      expect(run.stream(to: sse)).to be_succeeded
+      expect(run.prepare.stream(to: StringIO.new)).to be_succeeded
+      expect(calls).to eq([:run])
+    end
+  end
+
   describe 'a successful turn (FR-05-AC-01)' do
     let(:chat) do
       FakeChat.new do |chat|

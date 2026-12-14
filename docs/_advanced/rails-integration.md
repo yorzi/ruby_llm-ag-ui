@@ -90,6 +90,7 @@ app knows what the client is looking at.
 | Body past `config.max_input_bytes` | `413` |
 | `threadId` the actor does not own, when the block raises `ActiveRecord::RecordNotFound` | `404` |
 | Same `(scope, threadId, runId)` with different input | `409` |
+| Rejected resume, including an expired approval | `409` |
 | A live run that already has a stream | `409` |
 | The same identity and input for a run that ended | `200`, `RUN_STARTED` + `STATE_SNAPSHOT` + the recorded terminal event |
 | Client disconnects mid-run | no error; the record in the store is the outcome |

@@ -272,6 +272,8 @@ route and model only. Live cancellation, timeout timing, network loss, denial,
 and other providers remain unverified. Follow
 [Provider Verification]({% link _advanced/provider-verification.md %}) to reproduce.
 
+Run `bash bin/check-sdk ../ag-ui` with a clean AG-UI checkout at `e7a89e1d02d1c4986125d56321c8984b70986b08` to compare the released Ruby SDK with that source revision. Both runs check the producer's version declaration. The source check leaves the installed dependency unchanged.
+
 The checked current `ag-ui-protocol` remains 0.2.0. Its missing cancelled
 outcome and `RUN_STARTED.protocolVersion` still require the local protocol
 shims. Their encoded events pass the pinned schema checks; no workaround is

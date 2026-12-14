@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+checkout=${1:?usage: bash bin/check-sdk /path/to/ag-ui}
+pin=e7a89e1d02d1c4986125d56321c8984b70986b08
+sdk=sdks/community/ruby/lib
+if [[ $(git -C "$checkout" rev-parse HEAD) != "$pin" || -n $(git -C "$checkout" status --porcelain -- "$sdk") ]]; then
+  echo "Expected a clean Ruby SDK at $pin" >&2
+  exit 1
+fi
+
+specs=(spec/ruby_llm/ag_ui/{protocol,run}_spec.rb)
+bundle exec rspec "${specs[@]}" -f progress
+bundle exec ruby -I"$checkout/$sdk" -rag_ui_protocol -rrspec/core -e '
+  expected = File.realpath(ARGV.shift)
+  abort "Wrong SDK loaded" unless $LOADED_FEATURES.include?(expected)
+  puts "SDK_SOURCE: #{expected}"
+  exit RSpec::Core::Runner.run(ARGV)
+' "$checkout/$sdk/ag_ui_protocol.rb" "${specs[@]}" -f progress

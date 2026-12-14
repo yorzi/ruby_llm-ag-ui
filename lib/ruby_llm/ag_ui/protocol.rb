@@ -53,12 +53,25 @@ module RubyLLM
         attr_reader :protocol_version
 
         def initialize(protocol_version: PROTOCOL_VERSION, **rest)
-          @protocol_version = protocol_version
           super(**rest)
+          # Newer SDKs initialize this field too. The adapter declares its own version.
+          @protocol_version = protocol_version
         end
 
         def to_h
           super.merge(protocol_version: @protocol_version)
+        end
+
+        # Input#to_h already uses wire keys. Keep application JSON verbatim.
+        def as_json
+          input.is_a?(Hash) ? super.merge('input' => input) : super
+        end
+      end
+
+      # Progress redaction returns application JSON, including null members.
+      class ProgressEvent < ::AgUiProtocol::Core::Events::ActivitySnapshotEvent # :nodoc:
+        def as_json
+          super.merge('content' => content)
         end
       end
 

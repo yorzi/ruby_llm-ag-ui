@@ -29,6 +29,8 @@ The store reserves a run before any provider work. It keys the record by authent
 
 Reconnect does not replay text or tool deltas. Replaying deltas could display text twice or repeat a side effect. The host can publish a state snapshot for a finished run, but the gem does not reconstruct conversation history.
 
+`RunRecord#sequence` counts the events produced by the original run, including the closing events and the terminal event. It counts events even if the client disconnects. A reconnect keeps the stored sequence and revision. Upgrading leaves earlier records unchanged.
+
 The same rule applies to a completed approval-resume run. Resend its exact
 input, including `resume`, with the original run id to receive the recorded
 outcome without applying the decision again. A new run id that tries to answer

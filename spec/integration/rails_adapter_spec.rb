@@ -7,7 +7,8 @@ RSpec.describe 'the optional Rails adapter (FR-01)', type: :integration do
   # in config/application.rb, then Bundler requires the gems. The adapter has to
   # be there by the time a controller names the concern.
   def run_probe(script)
-    IO.popen([RbConfig.ruby, '-I', ADAPTER_LIB_PATH, '-e', script], err: %i[child out], &:read)
+    IO.popen([RbConfig.ruby, '-I', ADAPTER_LIB_PATH, '-I', File.expand_path('..', __dir__), '-e', script],
+             err: %i[child out], &:read)
   end
 
   it 'loads the adapter when Rails is already loaded, and still defines no top-level AgUi' do

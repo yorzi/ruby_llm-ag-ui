@@ -15,6 +15,10 @@ After reading this guide, you will know:
 * How to move between versioned releases.
 * Where to find changes that need code updates.
 
+## Move from 1.0.1 to 1.0.2
+
+The adapter preserves `false` in `state` and `forwardedProps`. Earlier versions stored the same digest for `false` and an omitted field. If you retry a previously stored run with an explicit `false`, expect HTTP 409. The adapter keeps the original record and does not repeat the turn. Check the recorded outcome before you decide whether to start new work.
+
 ## Move from 1.0.0 to 1.0.1
 
 Upgrade the adapter before updating RubyLLM to 2.2.3. You can keep RubyLLM 2.1.0 or 2.1.1. The adapter uses the existing run table and initializer.

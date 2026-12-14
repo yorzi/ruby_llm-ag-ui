@@ -130,7 +130,7 @@ module RubyLLM
           )
         end
 
-        # Opens the SSE response, runs, and closes the stream whatever happens.
+        # Close a started stream even if the producer fails.
         #
         # A client that disconnects mid-run is not a run outcome: the record the
         # store already holds says how the run ended, and a truncated stream says
@@ -151,7 +151,9 @@ module RubyLLM
 
             nil
           ensure
-            stream.close
+            # Live commits on close, even before the first write. Leave an
+            # unopened response to the outer handler so it can render a refusal.
+            stream.close if response.committed?
           end
         end
 

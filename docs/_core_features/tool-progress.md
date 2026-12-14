@@ -74,6 +74,8 @@ Each tool call has one activity id per run. Later updates replace that
 activity's content. Unknown fields are absent: a message-only update has no
 `value` or `total`. Empty progress updates produce no event.
 
+Your redactor can return JSON with application keys such as `item_id`. The progress snapshot preserves those keys, null members, and array positions. The same rule applies to application data in the accepted `RUN_STARTED.input`.
+
 Snapshots do not open another tool call, change an approval, or determine the
 run outcome. Updates for a tool whose result has arrived are ignored, as are
 callbacks after the run closes. Concurrent callbacks and run finalization use
