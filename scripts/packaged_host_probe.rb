@@ -18,6 +18,14 @@ require 'json_schemer'
 
 loaded = $LOADED_FEATURES.find { |file| file.end_with?('/ruby_llm/ag_ui.rb') }
 abort "wrong entrypoint: #{loaded}" unless File.realpath(loaded) == File.realpath(ENV.fetch('EXPECTED_ENTRYPOINT'))
+if ARGV.first == 'answer-question'
+  AgUiDemo::Application.initialize!
+  AgUiDemo.configure
+  require_relative 'persisted_question_probe'
+  PersistedQuestionProbe.worker(*ARGV.drop(1))
+  exit
+end
+
 versions = %w[ruby_llm ruby_llm-ag_ui railties ag-ui-protocol json].to_h do |name|
   [name, Gem.loaded_specs.fetch(name).version.to_s]
 end

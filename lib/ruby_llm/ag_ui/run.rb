@@ -26,7 +26,8 @@ module RubyLLM
 
       # rubocop:disable-next Metrics/ParameterLists -- one keyword per host-supplied or overridable value
       def initialize(chat:, input:, scope:, store: nil, logger: nil, redact: nil, clock: nil, expires_in: nil,
-                     state: nil, emit_tool_progress: RubyLLM::AgUI.config.emit_tool_progress)
+                     state: nil, emit_tool_questions: RubyLLM::AgUI.config.emit_tool_questions,
+                     emit_tool_progress: RubyLLM::AgUI.config.emit_tool_progress)
         defaults = RubyLLM::AgUI.config
         @chat = chat
         @input = input
@@ -36,10 +37,11 @@ module RubyLLM
         @redact = redact
         @clock = clock || defaults.clock
         @expires_in = expires_in || defaults.interrupt_ttl
+        @resume = Resume.new(input: input, store: @store, scope: scope, chat: chat, questions: emit_tool_questions)
         @emit_tool_progress = emit_tool_progress
         @mutex = Mutex.new
         validate!
-        @state = state.nil? ? @input.state : state
+        @state = initial_state(state)
       end
 
       # Reserve before a Rack host selects its HTTP status. Returns this run
@@ -70,7 +72,7 @@ module RubyLLM
 
       private
 
-      def resume = @resume ||= Resume.new(input: @input, store: @store, scope: @scope, chat: @chat)
+      def initial_state(state) = state.nil? ? @input.state : state
 
       def reserve
         Persistence.write do
@@ -79,7 +81,7 @@ module RubyLLM
       end
 
       def claim
-        resume.plan(now: @clock.call) if resume.needed?
+        @resume.plan(now: @clock.call) if @resume.preflight?
         reservation = reserve
         @record = reservation.record
         return reservation if reservation.created? || Reconnect.serves?(@record)
@@ -101,7 +103,7 @@ module RubyLLM
 
       def execute(record, to)
         start_execution(record, to)
-        resume.apply(now: @clock.call) if resume.needed?
+        @resume.apply(now: @clock.call) if @resume.needed?
         drive
         @record = finalize { finish }
       rescue RubyLLM::CancelledError
@@ -116,7 +118,7 @@ module RubyLLM
 
       def start_execution(record, to)
         @mapper = build_mapper(record)
-        @mapper.continue_tool_calls(resume.previous_call_ids) if resume.needed?
+        @mapper.continue_tool_calls(@resume.previous_call_ids) if @resume.needed?
         @emitter = build_emitter(record, to, mapper: @mapper)
         @emitter.start(run_started_event(record), state: @state)
       end
@@ -164,8 +166,7 @@ module RubyLLM
       def finish
         return @emitter.succeed unless @chat.waiting?
 
-        calls = ChatApprovals.pending(@chat, previous_ids: resume.previous_call_ids)
-        @emitter.interrupt(ChatApprovals.interrupts(calls, expires_at: @clock.call + @expires_in))
+        @emitter.interrupt(@resume.interrupts(@clock.call + @expires_in))
       end
 
       def build_mapper(record)

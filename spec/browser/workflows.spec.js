@@ -37,6 +37,54 @@ test('plain Ruby rejects changed input before returning a streaming body', async
 });
 
 for (const backend of ['core', 'rails']) {
+  test(`${backend}: another client resumes a replacement and approves the reviewed draft`, async ({ page, request, browser, baseURL }, testInfo) => {
+    await page.goto(`/?backend=${backend}&scenario=replacement`);
+    await page.locator('#run').click();
+    await expect(page.locator('#question')).toContainText('Which item', { timeout: 2500 });
+    await expect(page.locator('#approve')).toBeHidden();
+    await page.getByLabel('Item', { exact: true }).selectOption('plate');
+    await page.locator('#answer').click();
+    await expect(page.getByLabel('Quantity')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('details.png'), fullPage: true });
+    const link = await page.locator('#open').getAttribute('href');
+    const thread = await page.evaluate(() => window.demo.threadId);
+    const other = await request.get('/pending?thread=' + thread, { headers: { 'X-Demo-Actor': 'bob' } });
+    expect((await other.json()).interrupts).toEqual([]);
+    const second = await browser.newPage({ baseURL });
+    try {
+      await second.route('**/*', (route) => new URL(route.request().url()).origin === baseURL ?
+        route.continue() : route.abort('blockedbyclient'));
+      await second.goto(link);
+      await expect(second.getByLabel('Quantity')).toBeVisible();
+      await second.getByLabel('Quantity').fill('2');
+      await second.getByLabel('Destination').fill('desk');
+      await second.locator('#answer').click();
+      await expect(second.locator('#review')).toContainText('2 × plate to desk');
+      await expect(second.locator('#question')).toBeHidden();
+      expect((await stats(second, request)).effects).toBe(0);
+      await second.screenshot({ path: testInfo.outputPath('review.png'), fullPage: true });
+      await second.locator('#approve').click();
+      await expect(second.locator('#status')).toHaveText('success');
+      await second.locator('#reconnect').click();
+      await expect(second.locator('#status')).toHaveText('reconnected: success');
+      expect(await stats(second, request)).toMatchObject({ turns: 4, effects: 1 });
+      const events = await second.evaluate(() => window.demo.events);
+      await second.screenshot({ path: testInfo.outputPath('second', 'completed.png') });
+      await writeFile(testInfo.outputPath('second', 'events.json'), JSON.stringify(events));
+    } finally {
+      await second.close();
+    }
+  });
+
+  test(`${backend}: declining a question never applies an order`, async ({ page, request }) => {
+    await page.goto(`/?backend=${backend}&scenario=replacement`);
+    await page.locator('#run').click();
+    await expect(page.locator('#question')).toBeVisible();
+    await page.locator('#decline').click();
+    await expect(page.locator('#status')).toHaveText('success');
+    expect((await stats(page, request)).effects).toBe(0);
+  });
+
   test(`${backend}: real client streams two turns and reconnects without duplicate text`, async ({ page, request }) => {
     await page.goto(`/?backend=${backend}&scenario=text`);
     await page.getByRole('button', { name: 'Run turn', exact: true }).click();

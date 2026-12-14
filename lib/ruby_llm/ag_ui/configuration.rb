@@ -32,6 +32,9 @@ module RubyLLM
       # unless the host opts in; progress payloads still pass through redaction.
       attr_accessor :emit_tool_progress
 
+      # Publish supported Tool#ask prompts and accept their replies. Off by default.
+      attr_accessor :emit_tool_questions
+
       # A Logger used for host-side diagnostics. Never receives prompts, raw
       # tool payloads or credentials.
       attr_accessor :logger
@@ -80,6 +83,7 @@ module RubyLLM
         @interrupt_ttl = 900
         @clock = -> { Time.now.utc }
         @emit_tool_progress = false
+        @emit_tool_questions = false
       end
 
       # The redaction policy in force. Never nil: an unset or nil policy falls

@@ -30,6 +30,7 @@ module AgUiDemo
     RubyLLM::AgUI.configure do |config|
       config.run_store = RubyLLM::AgUI::Rails::ActiveRecordStore.new
       config.emit_tool_progress = true
+      config.emit_tool_questions = true
       # Only synthetic counts are public; results and progress messages stay private.
       config.redact = lambda do |kind, payload|
         kind == :tool_progress ? payload.slice('value', 'total') : RubyLLM::AgUI::Redaction.default(kind, payload)

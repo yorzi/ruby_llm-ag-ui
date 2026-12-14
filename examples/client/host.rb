@@ -52,16 +52,16 @@ module AgUiDemo
       '/' => ['text/html; charset=utf-8', File.join(ROOT, 'examples/client/index.html')],
       '/client.js' => ['text/javascript', File.join(ROOT, 'tmp/demo/client.js')]
     }.freeze
-    POST_ROUTES = { '/core' => :core, '/cancel' => :cancel }.freeze
+    ROUTES = { ['POST', '/core'] => :core, ['POST', '/cancel'] => :cancel,
+               ['GET', '/stats'] => :stats, ['GET', '/pending'] => :pending }.freeze
 
     def call(env)
       path = env.fetch('PATH_INFO')
       return asset(path) if ASSETS.key?(path)
       return [200, { 'content-type' => 'text/plain' }, ['ready']] if path == '/health'
-      return send(POST_ROUTES.fetch(path), env) if env['REQUEST_METHOD'] == 'POST' && POST_ROUTES.key?(path)
-      return stats(env) if path == '/stats'
 
-      Application.call(env)
+      route = ROUTES[[env['REQUEST_METHOD'], path]]
+      route ? send(route, env) : Application.call(env)
     rescue RubyLLM::AgUI::InputError => e
       [e.http_status, { 'content-type' => 'text/plain' }, [e.message]]
     rescue RubyLLM::AgUI::StreamError => e
@@ -108,10 +108,23 @@ module AgUiDemo
       409
     end
 
-    def stats(env)
+    def identity(env)
       request = Rack::Request.new(env)
       scope = REGISTRY.actor('X-Demo-Actor' => request.get_header('HTTP_X_DEMO_ACTOR'))
-      thread = request.params['thread']
+      [scope, request.params.fetch('thread', '')]
+    end
+
+    def pending(env)
+      scope, thread = identity(env)
+      record = RubyLLM::AgUI.config.run_store!.latest_interrupted(scope: scope, thread_id: thread)
+      prompts = Array(record&.pending_interrupts)
+      data = { interrupts: prompts.map { |item| item.to_protocol.as_json } }
+      data[:draft] = REGISTRY.draft(scope, thread) if prompts.any? && prompts.none?(&:question?)
+      [200, { 'content-type' => 'application/json', 'cache-control' => 'no-store' }, [JSON.generate(data)]]
+    end
+
+    def stats(env)
+      scope, thread = identity(env)
       record = RubyLLM::AgUI.config.run_store!.latest_run(scope: scope, thread_id: thread)
       payload = REGISTRY.stats(scope, thread).merge(status: record&.status&.to_s)
       [200, { 'content-type' => 'application/json' }, [JSON.generate(payload)]]

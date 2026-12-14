@@ -9,6 +9,25 @@ RSpec.shared_examples 'versioned run storage' do
     store.find(scope: 'actor:1', thread_id: 't', run_id: 'r')
   end
 
+  it 'restores the schema, permits expired abandonment only and refuses stale redemption' do
+    now = Time.utc(2026, 12, 14)
+    question = RubyLLM::AgUI::Interrupt.create(tool_call_id: 'call', arguments_digest: 'digest', expires_at: now,
+                                               reason: 'input_required', question_id: 'call/q',
+                                               response_schema: { 'type' => 'string', 'enum' => %w[cup plate] })
+    store.save(reserve_record.start(now: now).interrupted([question], now: now))
+    source = stored_record
+    restored = source.pending_interrupts.first
+    expect(restored.question_id).to eq('call/q')
+    expect(restored.to_protocol.as_json['responseSchema']).to eq(question.response_schema)
+    expect(restored.to_h).not_to have_key('questionId')
+    attempt = ->(decision) { store.redeem_questions(source: source, decisions: { question.id => decision }, now: now) }
+    expect { attempt.call(:answered) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    attempt.call(:cancelled)
+    expect(stored_record.interrupts.first).to be_cancelled
+    expect { attempt.call(:cancelled) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError)
+    expect(stored_record.revision).to eq(source.revision + 1)
+  end
+
   it 'retains its identity when the caller later edits reservation arguments' do
     arguments = { scope: +'actor:1', thread_id: +'t', run_id: +'r', digest: +'d' }
     record = store.reserve(**arguments).record

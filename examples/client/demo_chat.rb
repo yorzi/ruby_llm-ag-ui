@@ -82,7 +82,7 @@ module AgUiDemo
   # Fixture identity and chat lifetime are host-owned, shared by both endpoints.
   class Registry
     ACTORS = %w[alice bob].freeze
-    SCENARIOS = %w[text approval failure cancelled timeout].freeze
+    SCENARIOS = %w[text approval replacement failure cancelled timeout].freeze
 
     def initialize
       @chats = {}
@@ -99,7 +99,16 @@ module AgUiDemo
     def chat(scope, input, scenario)
       raise RubyLLM::AgUI::MalformedInputError, 'Unknown fixture scenario.' unless SCENARIOS.include?(scenario)
 
-      @mutex.synchronize { @chats[[scope, input.thread_id]] ||= Chat.new(scenario) }
+      @mutex.synchronize do
+        @chats[[scope, input.thread_id]] ||= scenario == 'replacement' ? ReplacementChat.new : Chat.new(scenario)
+      end
+    end
+
+    def draft(scope, thread)
+      @mutex.synchronize do
+        current = @chats[[scope, thread]]
+        current.draft if current.is_a?(ReplacementChat)
+      end
     end
 
     def stats(scope, thread)
@@ -118,3 +127,5 @@ module AgUiDemo
     end
   end
 end
+
+require_relative 'replacement_chat'

@@ -16,6 +16,8 @@ module RubyLLM
       # answer an interrupt is the only one that records a decision. The private
       # helpers assume the lock is already held and never take it themselves.
       class MemoryStore < Base
+        include Store::QuestionRedemption
+
         def initialize(clock: nil)
           super
           @records = {}
