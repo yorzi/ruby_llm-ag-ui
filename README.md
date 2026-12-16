@@ -26,7 +26,7 @@ Run `bundle install` after adding the gems. Version 1.1.0 supports RubyLLM 2.1.0
 
 If you store runs, check the [upgrade guide](https://rubyllm-ag-ui.wangyaodi.com/upgrading/) before retrying requests from versions before 1.0.2. The adapter validates nested fields and distinguishes explicit `false` from omission.
 
-Version 1.1 adds opt-in [tool questions](https://rubyllm-ag-ui.wangyaodi.com/tool-questions/) on RubyLLM 2.2.3. Try the [offline order example](examples/client/README.md) from a checkout.
+Version 1.1 adds opt-in [tool questions](https://rubyllm-ag-ui.wangyaodi.com/tool-questions/) on RubyLLM 2.2.3. Try the [offline order example](https://github.com/yorzi/ruby_llm-ag-ui/blob/v1.1.0/examples/client/README.md) from a checkout.
 
 ## Stream a run
 
@@ -49,7 +49,7 @@ RubyLLM::AgUI::Run.new(
 
 Build `scope` from authenticated identity. See the
 [streaming guide](https://rubyllm-ag-ui.wangyaodi.com/streaming-runs/) for setup
-and the [examples](examples/) for integration code.
+and the [examples](https://github.com/yorzi/ruby_llm-ag-ui/tree/v1.1.0/examples) for integration code.
 
 ## Development
 
@@ -63,7 +63,7 @@ bundle exec rake example # offline approval and resume demo, no API key needed
 The default suite is offline. Real client and provider verification is tracked
 in the [compatibility guide](https://rubyllm-ag-ui.wangyaodi.com/compatibility/).
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development and documentation rules,
-[ROADMAP.md](ROADMAP.md) for the proposed releases after 1.0, and
+[ROADMAP.md](https://github.com/yorzi/ruby_llm-ag-ui/blob/main/ROADMAP.md) for the proposed releases after 1.0, and
 [CHANGELOG.md](CHANGELOG.md) for shipped changes.
 
 ## License and security
