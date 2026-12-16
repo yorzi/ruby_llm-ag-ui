@@ -17,7 +17,7 @@ bin/check
   gaps (the JSON input parser, the cancelled outcome, subagent events, the
   `RUN_STARTED` `protocolVersion`) are tracked in
   [docs/_reference/protocol-coverage.md](docs/_reference/protocol-coverage.md), with issue drafts in
-  [docs/.internal/upstream/](docs/.internal/upstream).
+  [docs/.internal/upstream/](https://github.com/yorzi/ruby_llm-ag-ui/tree/main/docs/.internal/upstream).
 - **Never load Rails from the core.** `require 'ruby_llm/ag_ui'` must not load
   Rails, open a network connection, or read provider credentials. There is a
   spec that asserts this.
@@ -63,8 +63,8 @@ what each check establishes.
 - Keep usage, configuration, compatibility, and API details in `docs/`, the
   source of the documentation site. Link to a guide instead of copying it.
 - Keep contributor rules here, shipped changes in [CHANGELOG.md](CHANGELOG.md),
-  and proposed work in [ROADMAP.md](ROADMAP.md).
-- Change a public API's guide in the same commit. Follow [AGENTS.md](AGENTS.md)
+  and proposed work in [ROADMAP.md](https://github.com/yorzi/ruby_llm-ag-ui/blob/main/ROADMAP.md).
+- Change a public API's guide in the same commit. Follow [AGENTS.md](https://github.com/yorzi/ruby_llm-ag-ui/blob/main/AGENTS.md)
   and build with `docs/bin/build.sh` before submitting documentation changes.
 - Keep example READMEs specific to running or adapting that example.
 
