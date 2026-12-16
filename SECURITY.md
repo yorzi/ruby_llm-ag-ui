@@ -8,7 +8,7 @@ The latest released minor version receives security fixes.
 
 Do not open a public issue for a security problem. Use GitHub's private
 vulnerability reporting on the repository
-(<https://github.com/yorzi/ruby_llm-ag_ui/security/advisories/new>) or email the
+(<https://github.com/yorzi/ruby_llm-ag-ui/security/advisories/new>) or email the
 maintainer at <andy@yorzi.me>.
 
 Include, where possible:
