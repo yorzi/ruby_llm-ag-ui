@@ -138,11 +138,7 @@ module RubyLLM
       # happen under one lock: two callbacks never interleave inside it, and the
       # run's sequence stays a single ordered list.
       def drive
-        @chat.before_tool_call { |tool_call| project { @mapper.before_tool_call(tool_call) } }
-        @chat.after_message { |message| project { @mapper.message(message) } }
-        if @emit_tool_progress == true
-          @chat.after_tool_progress { |call, progress| project { @mapper.tool_progress(call, progress) } }
-        end
+        ChatCallbacks.attach(@chat, @mapper, method(:project), progress: @emit_tool_progress == true)
         @chat.complete { |chunk| project { @mapper.chunk(chunk) } }
       end
 

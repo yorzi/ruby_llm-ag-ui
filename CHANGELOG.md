@@ -18,6 +18,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Abandon an expired approval with `cancelled`. The adapter used to refuse it while the AG-UI client asks for exactly that, which left the thread stuck.
 - Refuse two answers to one approval before recording either. The first used to be recorded and the run then failed.
+- Give a fallback model its own message when the first model failed mid-answer. Its text used to continue the failed model's message, and the answer of a fallback that did not stream was lost.
+- Leave a user message queued with `Chat#queue` out of the stream. It was reported as assistant text. Conversation summaries, which RubyLLM's unreleased main branch adds as assistant messages, stay private too.
 
 ## [1.1.0] - 2026-12-14
 

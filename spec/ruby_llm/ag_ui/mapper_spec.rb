@@ -235,6 +235,64 @@ RSpec.describe RubyLLM::AgUI::Mapper do
     end
   end
 
+  describe '#fallback' do
+    it 'ends what the failed model streamed, so the next model opens its own message' do
+      events = mapper.chunk(chunk(content: 'Hel'))
+      events.concat(mapper.fallback)
+      events.concat(mapper.chunk(chunk(content: 'Hello')))
+      events.concat(mapper.message(assistant_message(content: 'Hello')))
+
+      expect(types(events)).to eq(
+        %w[STEP_STARTED TEXT_MESSAGE_START TEXT_MESSAGE_CONTENT TEXT_MESSAGE_END STEP_FINISHED] * 2
+      )
+      expect(events.select { |e| e.type == 'TEXT_MESSAGE_START' }.map(&:message_id).uniq.length).to eq(2)
+      schema_valid!(events)
+    end
+
+    it 'reports the answer of a fallback that does not stream' do
+      mapper.chunk(chunk(content: 'Hel'))
+      mapper.fallback
+      events = mapper.message(assistant_message(content: 'Hello'))
+
+      expect(events.filter_map { |e| e.delta if e.type == 'TEXT_MESSAGE_CONTENT' }).to eq(['Hello'])
+    end
+
+    it 'keeps an unnamed fragment of the failed model out of the next call' do
+      mapper.chunk(chunk(tool_calls: { 0 => tool_call(id: 'c1', name: 'search', arguments: '{"q":') }))
+      ended = mapper.fallback
+      events = mapper.chunk(chunk(tool_calls: { 0 => tool_call(id: 'c2', name: 'search', arguments: '{"q":"x"}') }))
+
+      expect(ended.filter_map { |e| e.tool_call_id if e.type == 'TOOL_CALL_END' }).to eq(['c1'])
+      expect(events.filter_map { |e| [e.tool_call_id, e.delta] if e.type == 'TOOL_CALL_ARGS' })
+        .to eq([['c2', '{"q":"x"}']])
+    end
+
+    it 'maps nothing when nothing was streamed or the run is over' do
+      expect(mapper.fallback).to eq([])
+      mapper.chunk(chunk(content: 'Hel'))
+      mapper.close
+      expect(mapper.fallback).to eq([])
+    end
+  end
+
+  describe 'a message the assistant did not write' do
+    it 'never reports a queued user message as assistant text' do
+      expect(mapper.message(RubyLLM::Message.new(role: :user, content: 'Use the other file'))).to eq([])
+    end
+
+    it 'keeps a conversation summary private', if: RubyLLM::Message.method_defined?(:compaction?) do
+      summary = RubyLLM::Message.new(role: :assistant, content: 'The person asked for a refund.',
+                                     raw_content: { RubyLLM::Message::COMPACTION => {} })
+      expect(mapper.message(summary)).to eq([])
+    end
+
+    it 'keeps the open answer intact' do
+      mapper.chunk(chunk(content: 'Hel'))
+      mapper.message(RubyLLM::Message.new(role: :system, content: 'internal instructions'))
+      expect(types(mapper.chunk(chunk(content: 'lo')))).to eq(%w[TEXT_MESSAGE_CONTENT])
+    end
+  end
+
   describe '#close (FR-05)' do
     it 'closes an open text message and its step before the terminal event' do
       mapper.chunk(chunk(content: 'partial'))

@@ -45,6 +45,14 @@ The mapper turns RubyLLM callbacks into AG-UI events. The emitter assigns each e
 
 An assistant message opens on its first non-empty chunk and closes before a tool call, phase change, or terminal event. A tool call starts when its id and name are known and ends before the call runs. Its argument deltas concatenate to the JSON arguments the tool receives: streamed fragments go out unchanged, a call a provider sends whole is serialized once, and the empty object some providers open a call with is not sent. Calls from one response can be open at the same time, so assemble arguments by `toolCallId`. One run ends with one terminal result.
 
+## When a Fallback Model Takes Over
+
+A model can fail after its first words reached the client. With `with_fallbacks`, RubyLLM asks the next model for the whole answer. The adapter ends the failed model's text message, tool calls, and step first, so the next answer opens its own message.
+
+The client keeps the partial message above the complete one. The adapter cannot retract it, because it sends no message snapshots. If you show a reloaded conversation, build it from your chat's own messages.
+
+A user message that joins the turn from `Chat#queue` is not streamed. Your client already shows what the person sent.
+
 ## Outcomes
 
 * A completed chat ends with `RUN_FINISHED` and a `success` outcome.

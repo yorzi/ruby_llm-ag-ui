@@ -82,11 +82,27 @@ module RubyLLM
       # carry is emitted here: a provider that did not stream, or a tool call it
       # reported only in the final message, still produces a valid AG-UI
       # sequence instead of a run that silently says nothing.
+      #
+      # Anything else RubyLLM adds, such as a user message queued during the turn
+      # or a summary it wrote to compact the conversation, is not the
+      # assistant's reply and maps to nothing.
       def message(message)
-        return [] if @closed
+        return [] if @closed || compaction?(message)
         return tool_result_events(message) if message.role == :tool
+        return [] unless message.role == :assistant
 
         assistant_events(message)
+      end
+
+      # The model failed and another attempt follows, from Chat#before_fallback.
+      #
+      # The next model answers from the start. Ending what the failed one
+      # streamed gives that answer its own message and tool calls, instead of
+      # joining two models' output under one id. Deltas already sent stay sent.
+      def fallback
+        return [] if @closed
+
+        end_completion
       end
 
       # A local ToolCall about to execute, from Chat#before_tool_call.
@@ -178,13 +194,20 @@ module RubyLLM
         events.concat(text_events(message.content)) unless @text_emitted
         events.concat(close_text_events)
         events.concat(tool_call_events(message.tool_calls, streamed: false))
-        events.concat(close_tool_calls)
-        events.concat(close_step)
+        events.concat(end_completion)
+      end
+
+      # Closes what one model response opened and forgets the state that belongs
+      # to it, so the next response starts clean.
+      def end_completion
+        events = close_events
         @last_message_id = nil
         @text_emitted = false
         end_stream_keys
         events
       end
+
+      def compaction?(message) = message.respond_to?(:compaction?) && message.compaction?
 
       # --- tool calls ----------------------------------------------------------
 
