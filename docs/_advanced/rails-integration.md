@@ -154,13 +154,16 @@ The approval is a request, not a permission: re-authorize before the tool runs.
 ## Transport
 
 `ActionController::Live` holds a thread for the life of the run and is the
-simplest thing that streams correctly. Before production, know its two costs:
+simplest thing that streams correctly. Before production, know its costs:
 
 - **Threads.** A server with `N` workers and `T` threads can serve `T` concurrent
   streams. Long model calls make that a real limit.
 - **Proxies.** `X-Accel-Buffering: no` is set for nginx, but any intermediary that
   buffers will turn the stream into one response at the end. `curl -N` is the
   quickest way to see whether yours does.
+- **Rack 2.2.** Its `Rack::ETag`, in the default Rails stack, reads a whole body
+  before it sends the first byte. The adapter sets `Last-Modified`, which makes
+  it pass each event on. Rack 3 does not buffer the stream.
 
 If you need to survive deploys, or to serve one run to several clients, run the
 work elsewhere and have the controller read from your own broker. The gem gives

@@ -62,12 +62,16 @@ RSpec.describe RubyLLM::AgUI::SSEWriter do
 
   describe '#headers' do
     it 'describes an unbuffered SSE response' do
-      expect(writer.headers).to eq(
+      expect(writer.headers.except('Last-Modified')).to eq(
         'Content-Type' => 'text/event-stream; charset=utf-8',
         'Cache-Control' => 'no-cache',
         'Connection' => 'keep-alive',
         'X-Accel-Buffering' => 'no'
       )
+    end
+
+    it 'carries the Last-Modified date that stops Rack 2.2 from buffering the body' do
+      expect(Time.httpdate(writer.headers.fetch('Last-Modified'))).to be_within(5).of(Time.now)
     end
   end
 

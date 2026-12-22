@@ -87,12 +87,17 @@ module RubyLLM
       # The response headers a host should send before the first event, for the
       # default media type. A host that mounts a run from a controller merges
       # these without having a stream yet.
+      #
+      # Rack 2.2's ETag middleware, in the default Rails stack, reads a whole
+      # body to digest it and ignores no-cache. Last-Modified makes it pass each
+      # event on, as ActionController::Live's own documentation advises.
       def self.headers(content_type = CONTENT_TYPE)
         {
           'Content-Type' => "#{content_type}; charset=utf-8",
           'Cache-Control' => CACHE_CONTROL,
           'Connection' => CONNECTION,
-          'X-Accel-Buffering' => NO_TRANSFORM
+          'X-Accel-Buffering' => NO_TRANSFORM,
+          'Last-Modified' => Time.now.httpdate
         }
       end
 
