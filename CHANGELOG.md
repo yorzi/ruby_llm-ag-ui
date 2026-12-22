@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- Deny a tool call when the client resolves its approval with `{ "approved": false }` or `false`. Earlier versions read only the `resolved` status and ran the tool the person refused. An approval payload that is neither a clear yes nor a clear no, including one with `editedArgs`, now returns HTTP 409 and leaves the interrupt pending. Review [Upgrading](https://rubyllm-ag-ui.wangyaodi.com/upgrading/).
+
+### Added
+
+- Publish the `{ "approved": boolean }` response schema on approval interrupts, so clients know which answer to send.
+
+### Fixed
+
+- Abandon an expired approval with `cancelled`. The adapter used to refuse it while the AG-UI client asks for exactly that, which left the thread stuck.
+- Refuse two answers to one approval before recording either. The first used to be recorded and the run then failed.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added

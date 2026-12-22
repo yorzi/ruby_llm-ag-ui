@@ -142,16 +142,16 @@ async function stream(client, options, replay = false) {
     setBusy(false);
   }
 }
+const expired = () => interrupts.some((item) => Date.parse(item.expiresAt) <= Date.now());
+const decide = (approved) => execute(interrupts.map((i) => (!approved && expired()
+  ? { interruptId: i.id, status: 'cancelled' }
+  : { interruptId: i.id, status: 'resolved', payload: { approved } })));
 async function execute(resume) {
   if (busy || (!resume && (incomplete || interrupts.length > 0))) return;
-  if (resume && interrupts.some((item) => Date.parse(item.expiresAt) <= Date.now())) {
-    if (interrupts[0].reason === 'input_required') {
-      if (resume[0].status === 'cancelled') return stream(agent, { runId: crypto.randomUUID(), resume });
-      status('Question expired. Decline to abandon it.');
-      return;
-    }
-    status('Decision expired. Start a new conversation.');
-    byId('approval').hidden = true;
+  // An expired interrupt takes no answer. Cancelling it still frees the thread.
+  if (expired() && resume?.some((entry) => entry.status !== 'cancelled')) {
+    status(interrupts[0].reason === 'input_required'
+      ? 'Question expired. Decline to abandon it.' : 'Decision expired. Deny to abandon it.');
     return;
   }
   if (!resume) agent.addMessage({ id: crypto.randomUUID(), role: 'user', content: byId('prompt').value });
@@ -177,8 +177,8 @@ byId('question').onsubmit = (event) => {
   execute([{ interruptId: interrupts[0].id, status: 'resolved', payload }]);
 };
 byId('decline').onclick = () => execute([{ interruptId: interrupts[0].id, status: 'cancelled' }]);
-byId('approve').onclick = () => execute(interrupts.map((i) => ({ interruptId: i.id, status: 'resolved' })));
-byId('deny').onclick = () => execute(interrupts.map((i) => ({ interruptId: i.id, status: 'cancelled' })));
+byId('approve').onclick = () => decide(true);
+byId('deny').onclick = () => decide(false);
 byId('reset').onclick = reset;
 for (const name of ['backend', 'actor', 'scenario']) byId(name).onchange = reset;
 byId('reconnect').onclick = async () => {

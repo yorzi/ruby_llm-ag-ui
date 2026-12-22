@@ -51,8 +51,9 @@ class HostHttpProbe
     id = interrupt_id(body)
 
     now += config.interrupt_ttl + 1
-    refuse_decisions(body, id)
+    refuse_answers(body, id)
     check_counts(body[:threadId])
+    abandon(body, id)
   ensure
     config.clock = original
   end
@@ -61,10 +62,20 @@ class HostHttpProbe
     post(body, 200, 'approval').last.dig('outcome', 'interrupts', 0, 'id') || abort('missing approval')
   end
 
-  def refuse_decisions(body, id)
-    %w[resolved cancelled].each do |status|
-      post(body.merge(runId: status, resume: [{ interruptId: id, status: status }]), 409, 'approval')
+  def refuse_answers(body, id)
+    [true, false].each do |approved|
+      entry = { interruptId: id, status: 'resolved', payload: { approved: approved } }
+      post(body.merge(runId: "late-#{approved}", resume: [entry]), 409, 'approval')
     end
+  end
+
+  # The client may only cancel an expired interrupt, and that must free the
+  # thread without running the tool.
+  def abandon(body, id)
+    entry = { interruptId: id, status: 'cancelled' }
+    outcome = post(body.merge(runId: 'abandon', resume: [entry]), 200, 'approval').last['outcome']
+    effects = AgUiDemo::REGISTRY.stats('demo:alice', body[:threadId])[:effects]
+    abort "expired approval was not abandoned on #{@path}" unless outcome == { 'type' => 'success' } && effects.zero?
   end
 
   def post(body, expected, scenario = 'text')

@@ -57,11 +57,12 @@ responsibility.
   another resume already recorded, without executing the tool").
 - **Widen what an approval covers.** An interrupt pins the tool call and the
   digest of the arguments RubyLLM asked to run. A resume whose call arguments
-  changed, whose call is no longer pending, or which names an interrupt that
-  expired or does not exist is refused before anything is reserved or written
+  changed, whose call is no longer pending, which answers an expired interrupt,
+  which names one that does not exist, or whose approval payload is neither a
+  clear yes nor a clear no is refused before anything is reserved or written
   ("refuses a resume whose tool call arguments changed since the interrupt",
-  "refuses an expired interrupt", "refuses an unknown interrupt before the run is
-  reserved or opened").
+  "refuses to answer an expired interrupt", "refuses the unreadable approval",
+  "refuses an unknown interrupt before the run is reserved or opened").
 - **Inject SSE framing.** Every frame is one JSON document on one `data:` line;
   a payload containing newlines stays inside the JSON string. There is no path
   that writes a raw payload into a frame.
@@ -117,9 +118,11 @@ arguments digest that the resume check uses ("does not let the arguments digest
 reach the client"), so the client cannot forge a matching approval.
 
 - TTL is `config.interrupt_ttl` (900 s default) or per-run `expires_in:`.
-- An expired interrupt is not answerable; a resume for it is refused.
-- A resume with `status: "cancelled"` records a denial. The chat's next
-  `complete` reports the denial as RubyLLM normally would; no tool runs.
+- An expired interrupt is not answerable; a resume that approves or denies it is
+  refused. It can still be abandoned with `status: "cancelled"`.
+- A resume with `{ "approved": false }` records a denial, and `status:
+  "cancelled"` records that the actor abandoned the call. Either way the chat's
+  next `complete` reports a refusal as RubyLLM normally would; no tool runs.
 - Approval does not skip the host's re-authorization: the host re-checks before
   a tool executes, and the gem cannot do it for them.
 

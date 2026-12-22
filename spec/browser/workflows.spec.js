@@ -232,18 +232,34 @@ for (const backend of ['core', 'rails']) {
     await expect(page.locator('#run')).toBeEnabled();
   });
 
-  test(`${backend}: an expired decision offers a new conversation without posting`, async ({ page, request }) => {
+  test(`${backend}: an expired decision cannot approve but can be abandoned`, async ({ page, request }) => {
     await page.goto(`/?backend=${backend}`);
     await page.locator('#run').click();
     await expect(page.locator('#status')).toHaveText('interrupt');
     const original = await page.evaluate(() => window.demo.input.runId);
     await page.clock.setFixedTime(new Date(Date.now() + 3600_000));
-    await page.locator('#deny').click();
+    await page.locator('#approve').click();
     await expect(page.locator('#status')).toContainText('expired', { timeout: 2000 });
     expect(await page.evaluate(() => window.demo.input.runId)).toBe(original);
-    await expect(page.locator('#approval')).toBeHidden();
     await expect(page.locator('#run')).toBeDisabled();
-    await expect(page.locator('#reset')).toBeEnabled();
+    await page.locator('#deny').click();
+    await expect(page.locator('#status')).toHaveText('success');
+    expect(await page.evaluate(() => window.demo.input.resume.map(({ status }) => status))).toEqual(['cancelled']);
+    await expect(page.locator('#approval')).toBeHidden();
+    await expect(page.locator('#run')).toBeEnabled();
+    expect((await stats(page, request)).effects).toBe(0);
+  });
+
+  test(`${backend}: Deny sends the approval schema's own refusal and runs no tool`, async ({ page, request }) => {
+    await page.goto(`/?backend=${backend}`);
+    await page.locator('#run').click();
+    await expect(page.locator('#status')).toHaveText('interrupt');
+    const schema = await page.evaluate(() => window.demo.events.at(-1).outcome.interrupts[0].responseSchema);
+    expect(schema).toMatchObject({ type: 'object', required: ['approved'] });
+    await page.locator('#deny').click();
+    await expect(page.locator('#status')).toHaveText('success');
+    expect(await page.evaluate(() => window.demo.input.resume)).toMatchObject([
+      { status: 'resolved', payload: { approved: false } }]);
     expect((await stats(page, request)).effects).toBe(0);
   });
 

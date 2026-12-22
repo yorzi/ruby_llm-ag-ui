@@ -144,6 +144,13 @@ module RubyLLM
         pending? && !expired?(now)
       end
 
+      # Whether +decision+ can still be recorded at +now+. An expired interrupt
+      # takes no answer, but it can be abandoned: AG-UI wants every open
+      # interrupt covered, so refusing that too would leave the thread stuck.
+      def accepts?(decision, now)
+        pending? && (decision == CANCELLED || !expired?(now))
+      end
+
       # Returns a copy carrying +decision+. Refuses to overwrite an existing
       # decision: a second answer is a replay or a conflict, never a new grant.
       def decide(decision, now:)
@@ -158,14 +165,15 @@ module RubyLLM
       end
 
       # The protocol's Interrupt shape, ready for a RUN_FINISHED interrupt
-      # outcome. Only the fields the pinned schema defines are set.
+      # outcome. Only the fields the pinned schema defines are set. An approval
+      # always asks for the same answer, so its schema is added here, not stored.
       def to_protocol
         ::AgUiProtocol::Core::Types::Interrupt.new(
           id: id,
           reason: reason,
           message: message,
           tool_call_id: tool_call_id,
-          response_schema: response_schema,
+          response_schema: question? ? response_schema : ApprovalAnswer::SCHEMA,
           expires_at: expires_at&.getutc&.iso8601
         )
       end

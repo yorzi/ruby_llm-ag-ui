@@ -254,11 +254,16 @@ RSpec.describe RubyLLM::AgUI::Run do
       end
     end
 
-    def resume(chat, interrupt_id, status: 'resolved', run_id: 'run-2')
+    def resume(chat, interrupt_id, run_id: 'run-2', **answer)
+      entry = { 'interruptId' => interrupt_id, 'status' => 'resolved' }.merge(answer.transform_keys(&:to_s))
+      resume_with(chat, [entry], run_id: run_id)
+    end
+
+    def resume_with(chat, entries, run_id: 'run-2')
       body = {
         'threadId' => 'thread-1', 'runId' => run_id,
         'messages' => [{ 'id' => 'm1', 'role' => 'user', 'content' => 'Hello' }],
-        'resume' => [{ 'interruptId' => interrupt_id, 'status' => status }]
+        'resume' => entries
       }
       target = StringIO.new
       described_class.new(
@@ -296,6 +301,68 @@ RSpec.describe RubyLLM::AgUI::Run do
       expect(chat.decisions).to eq('c1' => :denied)
     end
 
+    [true, { 'approved' => true }, { 'approved' => true, 'reason' => 'looks right' }].each do |payload|
+      it "approves the call when the client resolves with #{payload.inspect}" do
+        interrupt = paused_run.pending_interrupts.first
+        chat = resuming_chat
+
+        resume(chat, interrupt.id, payload: payload)
+
+        expect(chat.decisions).to eq('c1' => :approved)
+      end
+    end
+
+    [false, { 'approved' => false }, { 'approved' => false, 'reason' => 'wrong order' }].each do |payload|
+      it "denies the call when the client resolves with #{payload.inspect}" do
+        interrupt = paused_run.pending_interrupts.first
+        chat = resuming_chat
+
+        resume(chat, interrupt.id, payload: payload)
+
+        expect(chat.decisions).to eq('c1' => :denied)
+        recorded = store.latest_interrupted(scope: scope, thread_id: 'thread-1').interrupts.first
+        expect(recorded).to be_denied
+      end
+    end
+
+    ['yes', 1, {}, [], { 'approve' => false }, { 'approved' => 'false' }, { 'approved' => nil },
+     { 'approved' => true, 'editedArgs' => { 'q' => 'y' } }].each do |payload|
+      it "refuses the unreadable approval #{payload.inspect} before recording anything" do
+        interrupt = paused_run.pending_interrupts.first
+        chat = resuming_chat
+
+        expect { resume(chat, interrupt.id, payload: payload) }
+          .to raise_error(RubyLLM::AgUI::ResumeRejectedError, /approved/)
+        expect(chat.decisions).to be_empty
+        expect(store.find(scope: scope, thread_id: 'thread-1', run_id: 'run-2')).to be_nil
+        expect(store.latest_interrupted(scope: scope, thread_id: 'thread-1').pending_interrupts.map(&:id))
+          .to eq([interrupt.id])
+      end
+    end
+
+    it 'tells the client which answer an approval takes' do
+      stream(interrupting_chat)
+
+      interrupt = decode_sse(sse).last.dig('outcome', 'interrupts', 0)
+      schema = JSONSchemer.schema(interrupt.fetch('responseSchema'))
+      expect(schema.valid?({ 'approved' => true })).to be(true)
+      expect(schema.valid?({ 'approved' => false })).to be(true)
+      expect(schema.valid?({ 'approved' => 'yes' })).to be(false)
+      expect(schema.valid?({})).to be(false)
+    end
+
+    it 'refuses two answers to one interrupt before recording either' do
+      interrupt = paused_run.pending_interrupts.first
+      chat = resuming_chat
+      entry = { 'interruptId' => interrupt.id, 'status' => 'resolved' }
+
+      expect { resume_with(chat, [entry, entry.merge('status' => 'cancelled')]) }
+        .to raise_error(RubyLLM::AgUI::ResumeRejectedError, /once/)
+      expect(chat.decisions).to be_empty
+      expect(store.latest_interrupted(scope: scope, thread_id: 'thread-1').pending_interrupts.map(&:id))
+        .to eq([interrupt.id])
+    end
+
     it 'records the decision on the interrupted run, which stays interrupted' do
       record = paused_run
       resume(resuming_chat, record.pending_interrupts.first.id)
@@ -330,12 +397,26 @@ RSpec.describe RubyLLM::AgUI::Run do
         .to raise_error(RubyLLM::AgUI::ResumeRejectedError, /not pending/)
     end
 
-    it 'refuses an expired interrupt' do
+    [nil, true, false].each do |payload|
+      it "refuses to answer an expired interrupt with #{payload.inspect}" do
+        interrupt = paused_run.pending_interrupts.first
+        advance(901)
+
+        expect { resume(resuming_chat, interrupt.id, **{ payload: payload }.compact) }
+          .to raise_error(RubyLLM::AgUI::ResumeRejectedError, /expired/)
+      end
+    end
+
+    it 'lets the client abandon an expired interrupt, which denies the call and frees the thread' do
       interrupt = paused_run.pending_interrupts.first
       advance(901)
+      chat = resuming_chat
 
-      expect { resume(resuming_chat, interrupt.id) }
-        .to raise_error(RubyLLM::AgUI::ResumeRejectedError, /expired/)
+      target = resume(chat, interrupt.id, status: 'cancelled')
+
+      expect(chat.decisions).to eq('c1' => :denied)
+      expect(event_types(target).last).to eq('RUN_FINISHED')
+      expect(store.latest_interrupted(scope: scope, thread_id: 'thread-1').interrupts.first).to be_cancelled
     end
 
     it 'reconnects the exact completed resume without applying its decision again' do

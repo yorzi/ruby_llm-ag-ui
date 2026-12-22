@@ -92,9 +92,10 @@ module RubyLLM
         # The first answer wins. A repeated answer with the same decision
         # returns the stored interrupt as a replay, so a replayed resume request
         # cannot run the tool twice; Redemption#recorded? says which call won.
-        # An expired interrupt, an unknown id, or a second answer that disagrees
-        # with the stored decision raises ResumeRejectedError: nothing is
-        # recorded and nothing is executed.
+        # An unknown id, a second answer that disagrees with the stored decision,
+        # or an approval or denial of an expired interrupt raises
+        # ResumeRejectedError: nothing is recorded and nothing is executed. An
+        # expired interrupt can still be :cancelled, as Interrupt#accepts? says.
         def redeem_interrupt(scope:, thread_id:, interrupt_id:, decision:, now:)
           raise NotImplementedError
         end

@@ -28,6 +28,22 @@ RSpec.shared_examples 'versioned run storage' do
     expect(stored_record.revision).to eq(source.revision + 1)
   end
 
+  it 'lets an expired approval be abandoned once, but never approved or denied' do
+    now = Time.utc(2026, 12, 14)
+    approval = RubyLLM::AgUI::Interrupt.create(tool_call_id: 'call', arguments_digest: 'digest', expires_at: now)
+    store.save(reserve_record.start(now: now).interrupted([approval], now: now))
+    redeem = lambda do |decision|
+      store.redeem_interrupt(scope: 'actor:1', thread_id: 't', interrupt_id: approval.id, decision: decision, now: now)
+    end
+
+    %i[approved denied].each do |decision|
+      expect { redeem.call(decision) }.to raise_error(RubyLLM::AgUI::ResumeRejectedError, /expired/)
+    end
+    expect(redeem.call(:cancelled)).not_to be_replayed
+    expect(stored_record.interrupts.first).to be_cancelled
+    expect(redeem.call(:cancelled)).to be_replayed
+  end
+
   it 'retains its identity when the caller later edits reservation arguments' do
     arguments = { scope: +'actor:1', thread_id: +'t', run_id: +'r', digest: +'d' }
     record = store.reserve(**arguments).record

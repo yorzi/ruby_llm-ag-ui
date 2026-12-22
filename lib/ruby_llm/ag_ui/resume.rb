@@ -52,7 +52,7 @@ module RubyLLM
         if source.pending_interrupts.any?(&:question?)
           @answers = plan_answers(source, now)
         else
-          @plan = @input.resume.map { |entry| plan_entry(source, entry, now) }
+          @plan = plan_approvals(source, now)
         end
         self
       end
@@ -107,14 +107,27 @@ module RubyLLM
         record
       end
 
+      # Two answers to one interrupt could record the first and then refuse the
+      # second, so repeated ids are refused before anything is written.
+      def plan_approvals(source, now)
+        repeated = @input.resume.map(&:interrupt_id).tally.find { |_id, count| count > 1 }
+        raise ResumeRejectedError, "answer interrupt #{repeated.first} once" if repeated
+
+        @input.resume.map { |entry| plan_entry(source, entry, now) }
+      end
+
       def plan_entry(source, entry, now)
         interrupt = source.interrupt(entry.interrupt_id)
         raise ResumeRejectedError, "interrupt #{entry.interrupt_id} is not the latest run's" if interrupt.nil?
         raise ResumeRejectedError, "interrupt #{interrupt.id} has already been answered" unless interrupt.pending?
-        raise ResumeRejectedError, "interrupt #{interrupt.id} has expired" if interrupt.expired?(now)
+
+        decision = ApprovalAnswer.decision(entry)
+        unless interrupt.accepts?(decision, now)
+          raise ResumeRejectedError, "interrupt #{interrupt.id} has expired; cancel it to continue the thread"
+        end
 
         ensure_unchanged!(interrupt)
-        Decision.new(interrupt: interrupt, decision: decision_for(entry))
+        Decision.new(interrupt: interrupt, decision: decision)
       end
 
       # The call an interrupt approves must still be pending on the host's chat
@@ -144,13 +157,6 @@ module RubyLLM
           @store.redeem_interrupt(scope: @scope, thread_id: @input.thread_id,
                                   interrupt_id: planned.interrupt.id, decision: planned.decision, now: now)
         end
-      end
-
-      # The protocol's resume vocabulary is resolved or cancelled; the interrupt
-      # records the truthful decision, and a cancelled answer denies the call
-      # rather than approving it.
-      def decision_for(entry)
-        entry.resolved? ? Interrupt::APPROVED : Interrupt::CANCELLED
       end
 
       def pending_approval(tool_call_id)

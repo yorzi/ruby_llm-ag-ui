@@ -15,6 +15,16 @@ After reading this guide, you will know:
 * How to move between versioned releases.
 * Where to find changes that need code updates.
 
+## Move from 1.1.0 to the Next Release
+
+Check what your client sends when a person refuses an approval. Earlier versions read only the status, so `resolved` with `{ "approved": false }` ran the tool. It now records a denial. `resolved` without a payload still approves, and `cancelled` still refuses.
+
+Send `{ "approved": true }` or `{ "approved": false }`, `true` or `false`, or no payload with a `resolved` approval. Any other payload now returns HTTP 409 and leaves the interrupt pending. Earlier versions approved the call. See [Approval and Resume]({% link _core_features/approval-and-resume.md %}).
+
+Approval interrupts now carry `responseSchema`. If your client shows a question form whenever it sees a schema, check `reason` instead: `input_required` asks a question and `tool_call_confirmation` asks for approval.
+
+A custom store must accept `:cancelled` for an expired interrupt in `redeem_interrupt`. Until it does, abandoning an expired approval ends the run with `RUN_ERROR`. The built-in stores need no migration.
+
 ## Move from 1.0.2 to 1.1.0
 
 Keep the existing initializer and run table. You can continue using RubyLLM 2.1 for approvals. For [tool questions]({% link _core_features/tool-questions.md %}), use RubyLLM 2.2.3, deploy readers that understand the new interrupt fields to every worker, then enable `emit_tool_questions`. Finish pending questions before rolling back. A custom store needs the [optional question operation]({% link _reference/public-api.md %}) only when you enable this feature.

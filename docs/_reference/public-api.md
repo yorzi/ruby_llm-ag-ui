@@ -72,6 +72,8 @@ record with a higher revision. Retain the return value. A stale write raises
 Read [Worker Recovery]({% link _advanced/worker-recovery.md %}) before using it.
 
 Question support is optional. Implement `redeem_questions(source:, decisions:, now:)` or include `Store::QuestionRedemption` if your store implements atomic revision checks. Match the latest interrupted record in the same scope and thread. Record one complete set of `answered` or `cancelled` decisions by interrupt id with a single conditional write. Reject stale, incomplete and competing sets with `ResumeRejectedError`. Only cancellation remains valid after a question expires. Return the updated record from `save`. A failure after recording the decision can still require host recovery before the chat advances.
+`redeem_interrupt` takes `:approved`, `:denied`, or `:cancelled`. Refuse the first two with `ResumeRejectedError` once the interrupt expired, and accept `:cancelled`. `Interrupt#accepts?(decision, now)` makes that check for you.
+
 
 Use `MemoryStore` within one process, or `Rails::ActiveRecordStore` with the
 shipped migration. The verified database is SQLite. Other databases require

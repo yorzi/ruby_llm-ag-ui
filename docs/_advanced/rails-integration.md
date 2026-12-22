@@ -141,12 +141,13 @@ The client answers it on a **new run** for the same thread:
 ```json
 {"threadId":"thread-1","runId":"run-2",
  "messages":[{"id":"m1","role":"user","content":"Cancel order 42."}],
- "resume":[{"interruptId":"9f2c...","status":"resolved"}]}
+ "resume":[{"interruptId":"9f2c...","status":"resolved","payload":{"approved":true}}]}
 ```
 
-`status: "cancelled"` records a denial instead. Either way the interrupt must
+`{"approved":false}` records a denial instead. Either way the interrupt must
 still be pending, unexpired, and bound to the same tool call arguments the host
-chat holds, or the run is refused before it is reserved.
+chat holds, or the run is refused before it is reserved. Send
+`status: "cancelled"` to abandon the call, also after the interrupt expired.
 
 The approval is a request, not a permission: re-authorize before the tool runs.
 

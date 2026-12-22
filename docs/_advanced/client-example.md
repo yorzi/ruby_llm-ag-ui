@@ -71,7 +71,7 @@ Use **Reconnect completed run** after a successful turn. The client sends the
 original input and receives the recorded outcome and snapshot; no new model
 turn or text delta is produced.
 
-If the host refuses a decision, the client displays the HTTP status and keeps the pending controls for a corrected request. If the decision has expired, choose **New conversation**. The server also checks expiry. An empty or interrupted stream leaves the outcome unknown. Use **Reconnect completed run** to retry the same run ID, or start a new conversation. The client never automatically submits another decision.
+If the host refuses a decision, the client displays the HTTP status and keeps the pending controls for a corrected request. If the decision has expired, choose **Deny** to abandon it and continue the thread. The server also checks expiry. An empty or interrupted stream leaves the outcome unknown. Use **Reconnect completed run** to retry the same run ID, or start a new conversation. The client never automatically submits another decision.
 
 ## Check in a Browser
 

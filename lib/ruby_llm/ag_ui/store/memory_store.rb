@@ -83,7 +83,7 @@ module RubyLLM
 
           interrupt = record.interrupt(interrupt_id)
           return replay(interrupt, decision) if interrupt.decided?
-          raise ResumeRejectedError, "interrupt #{interrupt_id} expired" if interrupt.expired?(now)
+          raise ResumeRejectedError, "interrupt #{interrupt_id} expired" unless interrupt.accepts?(decision, now)
 
           answered = interrupt.decide(decision, now: now)
           @records[key_for(scope, thread_id, record.run_id)] =
