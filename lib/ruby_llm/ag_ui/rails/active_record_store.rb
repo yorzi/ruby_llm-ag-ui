@@ -44,7 +44,7 @@ module RubyLLM
         end
 
         def latest_run(scope:, thread_id:)
-          thread_rows(scope, thread_id).last&.as_run_record
+          Record.where(scope: scope, thread_id: thread_id).order(:id).last&.as_run_record
         end
 
         def latest_interrupted(scope:, thread_id:)
@@ -116,15 +116,11 @@ module RubyLLM
           Record.find_by(scope: scope, thread_id: thread_id, run_id: run_id)
         end
 
-        def thread_rows(scope, thread_id)
-          Record.where(scope: scope, thread_id: thread_id).order(:id).to_a
-        end
-
         # Only an interrupted run carries interrupts, and it keeps that status
         # after they are answered. The status index finds those rows without
         # loading every run on the thread.
         def interrupted_rows(scope, thread_id)
-          Record.where(scope: scope, thread_id: thread_id, status: RunRecord::INTERRUPTED.to_s).order(:id).to_a
+          Record.where(scope: scope, thread_id: thread_id, status: RunRecord::INTERRUPTED.to_s).order(:id)
         end
 
         # An interrupt id is unique among a thread's runs, so the interrupted
@@ -132,7 +128,8 @@ module RubyLLM
         # wins. The alternative is a JSON query that would bind this store to
         # one database.
         def row_for_interrupt(scope, thread_id, interrupt_id)
-          interrupted_rows(scope, thread_id).reverse.find { |row| row.as_run_record.interrupt(interrupt_id) }
+          interrupted_rows(scope, thread_id).reverse_order.to_a
+                                            .find { |row| row.as_run_record.interrupt(interrupt_id) }
         end
       end
     end

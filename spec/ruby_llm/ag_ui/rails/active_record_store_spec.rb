@@ -27,6 +27,29 @@ RSpec.describe RubyLLM::AgUI::Rails::ActiveRecordStore do
     store.find(scope: scope, thread_id: thread, run_id: run_id)
   end
 
+  describe 'a long thread' do
+    def loaded_rows(&)
+      count = 0
+      counter = ->(*, payload) { count += payload[:record_count] }
+      ActiveSupport::Notifications.subscribed(counter, 'instantiation.active_record', &)
+      count
+    end
+
+    it 'loads one stored run to find the latest' do
+      5.times do |index|
+        record = reserve(run_id: "run-#{index}").record
+        interrupt = RubyLLM::AgUI::Interrupt.create(tool_call_id: 'call', arguments_digest: 'd', expires_at: now + 60)
+        store.save(record.start(now: now).interrupted([interrupt], now: now))
+      end
+
+      latest = nil
+      expect(loaded_rows { latest = store.latest_interrupted(scope: scope, thread_id: thread) }).to eq(1)
+      expect(latest.run_id).to eq('run-4')
+      expect(loaded_rows { latest = store.latest_run(scope: scope, thread_id: thread) }).to eq(1)
+      expect(latest.run_id).to eq('run-4')
+    end
+  end
+
   describe 'reserving a run (FR-04, FR-05)' do
     it 'stores the identity another worker can find' do
       reservation = reserve
