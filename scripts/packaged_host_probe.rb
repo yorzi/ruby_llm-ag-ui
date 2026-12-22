@@ -12,6 +12,8 @@ gem 'concurrent-ruby'
 %w[activesupport activemodel activerecord actionview actionpack railties].each do |name|
   gem name, ENV.fetch('HOST_RAILS_VERSION')
 end
+# The same goes for Rack: an installed Rack 2 companion cannot join Rack 3.
+%w[rack rack-session rackup].each { |name| gem name }
 require_relative 'host_http_probe' if ENV['CHECK_PACKAGE_HTTP'] == '1'
 require_relative '../examples/client/database'
 require 'json_schemer'

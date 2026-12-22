@@ -119,7 +119,8 @@ module RubyLLM
           max_tools: max_tools,
           max_context: max_context,
           interrupt_ttl: interrupt_ttl,
-          emit_tool_progress: emit_tool_progress
+          emit_tool_progress: emit_tool_progress,
+          emit_tool_questions: emit_tool_questions
         }
       end
     end

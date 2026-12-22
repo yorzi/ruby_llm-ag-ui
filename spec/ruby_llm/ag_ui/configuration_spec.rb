@@ -51,7 +51,7 @@ RSpec.describe RubyLLM::AgUI do
     it 'reports a snapshot without secrets' do
       expect(config.to_h.keys).to eq(
         %i[run_store redact protocol_version max_input_bytes max_messages max_tools
-           max_context interrupt_ttl emit_tool_progress]
+           max_context interrupt_ttl emit_tool_progress emit_tool_questions]
       )
       expect(config.to_h[:redact]).to eq(:default)
     end

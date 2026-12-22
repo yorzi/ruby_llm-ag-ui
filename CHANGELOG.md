@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Publish the `{ "approved": boolean }` response schema on approval interrupts, so clients know which answer to send.
+- Report `emit_tool_questions` in `RubyLLM::AgUI.config.to_h`.
 
 ### Fixed
 
@@ -22,6 +23,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Leave a user message queued with `Chat#queue` out of the stream. It was reported as assistant text. Conversation summaries, which RubyLLM's unreleased main branch adds as assistant messages, stay private too.
 - Stream each event as it is written on Rack 2.2, where `Rack::ETag` held the whole response until the run ended.
 - Load one stored run, not every run on the thread, to find the latest in the Active Record store.
+- Declare the `zeitwerk` dependency the gem loads.
 
 ## [1.1.0] - 2026-12-14
 
