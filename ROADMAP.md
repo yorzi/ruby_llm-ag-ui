@@ -1,6 +1,6 @@
 # Roadmap after 1.0
 
-The current release is [1.1.0](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.1.0). The gem and AG-UI have independent version numbers. The host owns the chat, history, tool permissions and business effects.
+The current release is [1.2.0](https://github.com/yorzi/ruby_llm-ag-ui/releases/tag/v1.2.0). The gem and AG-UI have independent version numbers. The host owns the chat, history, tool permissions and business effects.
 
 See the [public contract](docs/_reference/public-api.md), [compatibility evidence](docs/_reference/compatibility.md), [upgrade guide](docs/_reference/upgrading.md) and [completed 1.0 plan](https://github.com/yorzi/ruby_llm-ag-ui/blob/v1.0.2/ROADMAP.md).
 
@@ -27,7 +27,14 @@ See the [question guide](docs/_core_features/tool-questions.md). The host still 
 
 Borrow server-side validation and competing-answer tests from [Cloudflare Agents](https://github.com/ag-ui-protocol/ag-ui/releases/tag/release/2026-12-03) and the separation of host tools from client tools in [Strands](https://github.com/ag-ui-protocol/ag-ui/releases/tag/release/2026-12-08). Keep their adapter-specific answer formats separate. The [Vercel AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage) also separates interactive tool results from approval. [LangGraph interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) illustrate why the work before a pause needs to be repeatable.
 
-## 1.2 · Review a shared draft
+## 1.2.0 · Record the answer the person gave · Released 2026-12-22
+
+- [x] Deny a tool call when the client resolves its approval with a refusal. Refuse an answer that is neither a clear yes nor a clear no, and publish the expected answer as `responseSchema`.
+- [x] Let an expired approval be abandoned, as the official client requires.
+- [x] Keep a fallback model's answer apart from the failed model's partial text. Keep queued user messages out of the stream.
+- [x] Stream each event as it is written on Rack 2.2.
+
+## 1.3 · Review a shared draft
 
 Schedule this when a host needs two views of the same order. Start with a host-projected `STATE_SNAPSHOT` of fields the viewer can read. The order owns its business revision. The run store's revision protects record writes. Add [atomic JSON Patch deltas](https://docs.ag-ui.com/spec/1.0/basic/patterns/snapshots) only after clients can recover a missing revision.
 

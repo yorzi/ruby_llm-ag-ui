@@ -24,7 +24,7 @@ dependency does.
 | Component | Range | Evidence |
 |---|---|---|
 | Ruby | `>= 3.3` | Recorded 0.4 CI passes on 3.3.12 and 3.4.11; 4.0.9 passes locally, and CI now includes 4.0. Ruby 3.2 is no longer supported |
-| RubyLLM | `>= 2.1`, `< 3.0` | Local 1.1.0 checks cover 2.1.0, 2.1.1, and 2.2.3 on both Rails lines, and 2.2.0 to 2.2.2 on Rails 8.1. Use 2.2.3 for [tool questions]({% link _core_features/tool-questions.md %}). |
+| RubyLLM | `>= 2.1`, `< 3.0` | Local 1.2.0 checks cover 2.1.0, 2.1.1, 2.2.0, and 2.2.3. CI runs 2.1.0, 2.1.1, and 2.2.3 on both Rails lines. Use 2.2.3 for [tool questions]({% link _core_features/tool-questions.md %}). |
 | `ag-ui-protocol` | `~> 0.2.0` | 0.2.0 |
 | JSON | `>= 2.19.9`, `< 3` | 2.21.2 passes both Rails lines; earlier 2.x releases that ship with Ruby 3.4 and 4.0 have CVE-2026-54696; JSON 3 removes the `quirks_mode` option used by Rails 8.0 |
 | Rails (adapter only) | `railties`, `actionpack`, `activerecord` `>= 8.0` | Recorded 0.4 CI passes on 8.0.5.1 and 8.1.4 with Ruby 3.3/3.4; both pass locally on Ruby 4.0.9 |
@@ -34,6 +34,14 @@ The pure-Ruby core uses `ruby_llm` and `ag-ui-protocol`, plus the patched
 standard-library gems required by the gemspec. Rails,
 `ToolViews`, `OpenUI` and `OddlyDock` are not runtime dependencies, and the Rails
 adapter is only loaded when `Rails::Railtie` is already defined.
+
+## Local verification for 1.2.0
+
+On Ruby 4.0.10, the offline suite passes on Rails 8.0.5.2 and 8.1.4.1. Each Rails line reports 422 examples on RubyLLM 2.1.1 and 442 on 2.2.3. On Ruby 3.3.5, RubyLLM 2.1.0 on Rails 8.1.4.1 and 2.1.1 on Rails 8.0.5.2 each report 422, and 2.2.0 on Rails 8.1.4.1 reports 441. Each run has zero failures and skips two opt-in provider checks.
+
+The browser suite passes 31 workflows with `@ag-ui/client` 1.0.5 and validates 385 events against the schema. It refuses an approval with `{ "approved": false }` and abandons an expired one on the plain Ruby and Rails hosts. No tool runs in either case.
+
+The installed gem passes both HTTP endpoints with Puma on loopback. Upgrades from the published 1.0.0, 1.0.1, 1.0.2, and 1.1.0 gems keep their records and approvals. On a Rails host with Rack 2.2.26, the first event of a 1.5 second run arrived after 1.52 seconds without `Last-Modified` and after 0.01 seconds with it. Fallback models are checked with intercepted HTTP only. No live provider run covers this release.
 
 ## Local verification for 1.1.0
 
@@ -382,7 +390,7 @@ checks after download.
   providers, cancellation timing, timeouts, and network-loss recovery need
   separate evidence.
 - **Every RubyLLM patch release in the `>= 2.1, < 3.0` range.** The upper bound
-  is a dependency resolver bound; verified versions for 1.1.0 are 2.1.0, 2.1.1, and 2.2.0 to 2.2.3. Future
+  is a dependency resolver bound; verified versions for 1.2.0 are 2.1.0, 2.1.1, 2.2.0, and 2.2.3. The 1.1.0 checks also covered 2.2.1 and 2.2.2. Future
   2.x releases need the same checks before a compatibility claim.
 - **Rails versions before 8.0.** The adapter uses `Rails.setup!` and an
   initializer, and its specs run on 8.0/8.1. It may work on 7.2 and it is not

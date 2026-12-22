@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
 ### Security
 
 - Deny a tool call when the client resolves its approval with `{ "approved": false }` or `false`. Earlier versions read only the `resolved` status and ran the tool the person refused. An approval payload that is neither a clear yes nor a clear no, including one with `editedArgs`, now returns HTTP 409 and leaves the interrupt pending. Review [Upgrading](https://rubyllm-ag-ui.wangyaodi.com/upgrading/).

@@ -19,14 +19,16 @@ RubyLLM and AG-UI maintainers.
 ## Install
 
 ```ruby
-gem 'ruby_llm-ag_ui', '~> 1.1'
+gem 'ruby_llm-ag_ui', '~> 1.2'
 ```
 
-Run `bundle install` after adding the gems. Version 1.1.0 supports RubyLLM 2.1.0, 2.1.1, and 2.2.3. It requires Ruby >= 3.3 and `ag-ui-protocol` 0.2.x.
+Run `bundle install` after adding the gems. Version 1.2.0 supports RubyLLM 2.1.0, 2.1.1, and 2.2.3. It requires Ruby >= 3.3 and `ag-ui-protocol` 0.2.x.
 
 If you store runs, check the [upgrade guide](https://rubyllm-ag-ui.wangyaodi.com/upgrading/) before retrying requests from versions before 1.0.2. The adapter validates nested fields and distinguishes explicit `false` from omission.
 
-Version 1.1 adds opt-in [tool questions](https://rubyllm-ag-ui.wangyaodi.com/tool-questions/) on RubyLLM 2.2.3. Try the [offline order example](https://github.com/yorzi/ruby_llm-ag-ui/blob/v1.1.0/examples/client/README.md) from a checkout.
+Upgrade to 1.2 if you use tool approvals. Earlier versions could run a tool the person refused. See [what's new](https://rubyllm-ag-ui.wangyaodi.com/whats-new-in-1-2/).
+
+Enable opt-in [tool questions](https://rubyllm-ag-ui.wangyaodi.com/tool-questions/) on RubyLLM 2.2.3. Try the [offline order example](https://github.com/yorzi/ruby_llm-ag-ui/blob/v1.2.0/examples/client/README.md) from a checkout.
 
 ## Stream a run
 
@@ -49,7 +51,7 @@ RubyLLM::AgUI::Run.new(
 
 Build `scope` from authenticated identity. See the
 [streaming guide](https://rubyllm-ag-ui.wangyaodi.com/streaming-runs/) for setup
-and the [examples](https://github.com/yorzi/ruby_llm-ag-ui/tree/v1.1.0/examples) for integration code.
+and the [examples](https://github.com/yorzi/ruby_llm-ag-ui/tree/v1.2.0/examples) for integration code.
 
 ## Development
 

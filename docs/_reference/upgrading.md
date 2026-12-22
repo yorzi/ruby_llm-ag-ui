@@ -15,7 +15,7 @@ After reading this guide, you will know:
 * How to move between versioned releases.
 * Where to find changes that need code updates.
 
-## Move from 1.1.0 to the Next Release
+## Move from 1.1.0 to 1.2.0
 
 Check what your client sends when a person refuses an approval. Earlier versions read only the status, so `resolved` with `{ "approved": false }` ran the tool. It now records a denial. `resolved` without a payload still approves, and `cancelled` still refuses.
 
