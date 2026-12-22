@@ -24,7 +24,7 @@ After reading this guide, you will know:
 
 Use Ruby 3.3 or newer and `ag-ui-protocol` 0.2.x. The {{ site.version }} adapter supports RubyLLM 2.1.0, 2.1.1, and 2.2.3. If you install 1.0.0, pin RubyLLM to 2.1.1. The Rails adapter is optional. You can run the parser example below without provider credentials. See [Compatibility]({% link _reference/compatibility.md %}) for the tested versions.
 
-The runtime dependencies select patched `cgi`, `resolv`, `uri`, and `zlib` gems. An older Ruby installation's default library versions do not override those dependency requirements.
+The runtime dependencies select patched `cgi`, `json`, `resolv`, `uri`, and `zlib` gems. An older Ruby installation's default library versions do not override those dependency requirements.
 
 ## Parse a Request
 

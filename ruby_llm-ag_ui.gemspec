@@ -44,7 +44,8 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'zeitwerk', '~> 2'
   # Rails 8.0 passes quirks_mode to JSON.generate when RubyLLM loads Chat.
   # JSON 3 removes that option. Keep both supported Rails lines usable.
-  spec.add_dependency 'json', '>= 2.0', '< 3'
+  # Ruby 3.4 and 4.0 ship a 2.x with CVE-2026-54696, fixed in 2.19.9.
+  spec.add_dependency 'json', '>= 2.19.9', '< 3'
 
   # Old Ruby default gems can otherwise satisfy transitive dependencies while
   # retaining known URL, CGI, DNS and compression vulnerabilities.

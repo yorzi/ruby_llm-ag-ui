@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Security
 
 - Deny a tool call when the client resolves its approval with `{ "approved": false }` or `false`. Earlier versions read only the `resolved` status and ran the tool the person refused. An approval payload that is neither a clear yes nor a clear no, including one with `editedArgs`, now returns HTTP 409 and leaves the interrupt pending. Review [Upgrading](https://rubyllm-ag-ui.wangyaodi.com/upgrading/).
+- Require `json` 2.19.9 or newer. Ruby 3.4 and 4.0 ship a version affected by CVE-2026-54696, and the earlier range accepted it. The adapter does not call the affected streaming generator itself.
 
 ### Added
 

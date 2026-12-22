@@ -26,7 +26,7 @@ dependency does.
 | Ruby | `>= 3.3` | Recorded 0.4 CI passes on 3.3.12 and 3.4.11; 4.0.9 passes locally, and CI now includes 4.0. Ruby 3.2 is no longer supported |
 | RubyLLM | `>= 2.1`, `< 3.0` | Local 1.1.0 checks cover 2.1.0, 2.1.1, and 2.2.3 on both Rails lines, and 2.2.0 to 2.2.2 on Rails 8.1. Use 2.2.3 for [tool questions]({% link _core_features/tool-questions.md %}). |
 | `ag-ui-protocol` | `~> 0.2.0` | 0.2.0 |
-| JSON | `>= 2.0`, `< 3` | 2.21.2 passes both Rails lines; JSON 3 removes the `quirks_mode` option used by Rails 8.0 |
+| JSON | `>= 2.19.9`, `< 3` | 2.21.2 passes both Rails lines; earlier 2.x releases that ship with Ruby 3.4 and 4.0 have CVE-2026-54696; JSON 3 removes the `quirks_mode` option used by Rails 8.0 |
 | Rails (adapter only) | `railties`, `actionpack`, `activerecord` `>= 8.0` | Recorded 0.4 CI passes on 8.0.5.1 and 8.1.4 with Ruby 3.3/3.4; both pass locally on Ruby 4.0.9 |
 | AG-UI schema | pinned commit `89cedd3fd549feeee41e50e1d7c6d373e549241a` | vendored, SHA-256 recorded in [AG-UI Protocol Coverage]({% link _reference/protocol-coverage.md %}) |
 
